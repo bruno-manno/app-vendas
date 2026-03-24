@@ -3,10 +3,7 @@ import { UserRole } from "@prisma/client";
 import { db } from "@/server/db/client";
 import { fail, mapAuthError, ok } from "@/lib/api";
 import { requireRole } from "@/lib/auth";
-
-const schema = z.object({
-  imageUrl: z.string().min(1),
-});
+import { productImageSchema } from "@/server/validation/schemas";
 
 export async function POST(
   request: Request,
@@ -14,7 +11,7 @@ export async function POST(
 ) {
   try {
     await requireRole(UserRole.ADMIN);
-    const { imageUrl } = schema.parse(await request.json());
+    const { imageUrl } = productImageSchema.parse(await request.json());
     const { id } = await context.params;
 
     const product = await db.product.update({
@@ -24,7 +21,7 @@ export async function POST(
 
     return ok(product);
   } catch (error) {
-    if (error instanceof z.ZodError) return fail("Invalid payload", 400);
+    if (error instanceof z.ZodError) return fail("Payload inválido", 400);
     return mapAuthError(error);
   }
 }

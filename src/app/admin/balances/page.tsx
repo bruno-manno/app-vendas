@@ -10,9 +10,9 @@ type Reseller = {
 };
 
 type Balance = {
-  totalPurchased: number;
-  totalPaid: number;
-  outstandingBalance: number;
+  totalOrders: number;
+  totalPayments: number;
+  currentBalance: number;
 };
 
 export default function AdminBalancesPage() {
@@ -59,8 +59,10 @@ export default function AdminBalancesPage() {
   return (
     <div className="mx-auto w-full max-w-3xl p-4">
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Reseller balances</h1>
-        <a href="/admin/products">Products</a>
+        <h1 className="text-xl font-semibold">Saldos das revendedoras</h1>
+        <a className="text-sm underline" href="/admin/products">
+          Produtos
+        </a>
       </div>
 
       <select
@@ -78,7 +80,7 @@ export default function AdminBalancesPage() {
       {balance && <BalanceSummary {...balance} />}
 
       <form className="mt-4 space-y-2 rounded border p-3" onSubmit={registerPayment}>
-        <h2 className="font-medium">Register payment</h2>
+        <h2 className="font-medium">Registrar pagamento</h2>
         <input
           className="w-full rounded border p-2"
           type="number"
@@ -91,10 +93,10 @@ export default function AdminBalancesPage() {
           className="w-full rounded border p-2"
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          placeholder="Note (optional)"
+          placeholder="Observação (opcional)"
         />
         <button className="rounded bg-black px-3 py-2 text-white" type="submit">
-          Save payment
+          Salvar pagamento
         </button>
       </form>
     </div>

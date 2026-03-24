@@ -16,6 +16,7 @@ enum OrderStatus {
   PENDING
   PREPARING
   SHIPPED
+  CANCELLED
 }
 
 model User {
@@ -72,6 +73,7 @@ model Order {
   items    OrderItem[]
 
   @@index([resellerId, createdAt])
+  @@index([createdAt])
 }
 
 model OrderItem {
@@ -99,4 +101,5 @@ model Payment {
   reseller User @relation(fields: [resellerId], references: [id])
 
   @@index([resellerId, paidAt])
+  @@index([paidAt])
 }

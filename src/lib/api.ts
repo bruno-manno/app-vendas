@@ -10,8 +10,8 @@ export function fail(message: string, status = 400) {
 
 export function mapAuthError(error: unknown) {
   if (error instanceof Error) {
-    if (error.message === "UNAUTHORIZED") return fail("Unauthorized", 401);
-    if (error.message === "FORBIDDEN") return fail("Forbidden", 403);
+    if (error.message === "UNAUTHORIZED") return fail("Não autorizado", 401);
+    if (error.message === "FORBIDDEN") return fail("Acesso negado", 403);
   }
-  return fail("Unexpected error", 500);
+  return fail("Erro inesperado", 500);
 }

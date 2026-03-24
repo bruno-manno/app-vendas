@@ -3,13 +3,7 @@ import { UserRole } from "@prisma/client";
 import { db } from "@/server/db/client";
 import { fail, mapAuthError, ok } from "@/lib/api";
 import { requireRole } from "@/lib/auth";
-
-const updateProductSchema = z.object({
-  name: z.string().min(2).optional(),
-  description: z.string().nullable().optional(),
-  imageUrl: z.string().nullable().optional(),
-  isActive: z.boolean().optional(),
-});
+import { updateProductSchema } from "@/server/validation/schemas";
 
 export async function PATCH(
   request: Request,
@@ -27,7 +21,7 @@ export async function PATCH(
 
     return ok(product);
   } catch (error) {
-    if (error instanceof z.ZodError) return fail("Invalid payload", 400);
+    if (error instanceof z.ZodError) return fail("Payload inválido", 400);
     return mapAuthError(error);
   }
 }

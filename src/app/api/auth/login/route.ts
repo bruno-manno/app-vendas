@@ -2,11 +2,7 @@ import { z } from "zod";
 import { db } from "@/server/db/client";
 import { fail, ok } from "@/lib/api";
 import { setAuthCookie, verifyPassword } from "@/lib/auth";
-
-const loginSchema = z.object({
-  email: z.email(),
-  password: z.string().min(6),
-});
+import { loginSchema } from "@/server/validation/schemas";
 
 export async function POST(request: Request) {
   try {
@@ -15,9 +11,9 @@ export async function POST(request: Request) {
       where: { email: body.email },
     });
 
-    if (!user) return fail("Invalid credentials", 401);
+    if (!user) return fail("Credenciais inválidas", 401);
     const valid = await verifyPassword(body.password, user.passwordHash);
-    if (!valid) return fail("Invalid credentials", 401);
+    if (!valid) return fail("Credenciais inválidas", 401);
 
     await setAuthCookie({
       userId: user.id,
@@ -31,7 +27,9 @@ export async function POST(request: Request) {
       email: user.email,
       role: user.role,
     });
-  } catch {
-    return fail("Invalid request", 400);
+  } catch (error) {
+    if (error instanceof z.ZodError) return fail("Dados inválidos", 400);
+    return fail("Dados inválidos", 400);
   }
 }
+

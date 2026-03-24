@@ -4,15 +4,7 @@ import { db } from "@/server/db/client";
 import { fail, mapAuthError, ok } from "@/lib/api";
 import { requireRole } from "@/lib/auth";
 import { createOrderForReseller } from "@/server/services/order.service";
-
-const checkoutSchema = z.object({
-  items: z.array(
-    z.object({
-      variantId: z.string().min(1),
-      quantity: z.int().min(1),
-    }),
-  ),
-});
+import { checkoutSchema } from "@/server/validation/schemas";
 
 export async function POST(request: Request) {
   try {
@@ -21,7 +13,7 @@ export async function POST(request: Request) {
     const order = await createOrderForReseller(user.id, body.items);
     return ok(order, 201);
   } catch (error) {
-    if (error instanceof z.ZodError) return fail("Invalid payload", 400);
+    if (error instanceof z.ZodError) return fail("Payload inválido", 400);
     if (error instanceof Error && !["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)) {
       return fail(error.message, 400);
     }

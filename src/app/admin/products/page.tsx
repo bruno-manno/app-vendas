@@ -21,7 +21,6 @@ export default function AdminProductsPage() {
   }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadProducts();
   }, []);
 
@@ -43,8 +42,8 @@ export default function AdminProductsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         variants: [
-          { size: "P", color: "Blue", stockQuantity: 0, resellerPrice: 79.9 },
-          { size: "M", color: "Blue", stockQuantity: 0, resellerPrice: 79.9 },
+          { size: "P", color: "Azul", stockQuantity: 0, resellerPrice: 79.9 },
+          { size: "M", color: "Azul", stockQuantity: 0, resellerPrice: 79.9 },
         ],
       }),
     });
@@ -54,30 +53,34 @@ export default function AdminProductsPage() {
   return (
     <div className="mx-auto w-full max-w-4xl p-4">
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Admin products</h1>
-        <div className="space-x-3 text-sm">
-          <a href="/admin/orders">Orders</a>
-          <a href="/admin/balances">Balances</a>
+        <h1 className="text-xl font-semibold">Produtos</h1>
+        <div className="flex gap-3 text-sm">
+          <a className="underline" href="/admin/orders">
+            Pedidos
+          </a>
+          <a className="underline" href="/admin/balances">
+            Saldos
+          </a>
         </div>
       </div>
 
       <form className="mb-5 space-y-2 rounded border p-3" onSubmit={createProduct}>
-        <h2 className="font-medium">Create product</h2>
+        <h2 className="font-medium">Novo produto</h2>
         <input
           className="w-full rounded border p-2"
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Product name"
+          placeholder="Nome do produto"
           required
         />
         <textarea
           className="w-full rounded border p-2"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
-          placeholder="Description"
+          placeholder="Descrição"
         />
         <button className="rounded bg-black px-3 py-2 text-white" type="submit">
-          Save product
+          Salvar produto
         </button>
       </form>
 
@@ -91,7 +94,7 @@ export default function AdminProductsPage() {
               type="button"
               onClick={() => void seedDefaultVariants(product.id)}
             >
-              Create default variants
+              Criar variantes padrão (P/M, Azul)
             </button>
           </article>
         ))}

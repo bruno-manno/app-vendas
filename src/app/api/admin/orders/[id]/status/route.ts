@@ -1,12 +1,9 @@
 import { z } from "zod";
-import { OrderStatus, UserRole } from "@prisma/client";
-import { db } from "@/server/db/client";
+import { UserRole } from "@prisma/client";
 import { fail, mapAuthError, ok } from "@/lib/api";
 import { requireRole } from "@/lib/auth";
-
-const schema = z.object({
-  status: z.nativeEnum(OrderStatus),
-});
+import { setOrderStatus } from "@/server/services/order.service";
+import { orderStatusPatchSchema } from "@/server/validation/schemas";
 
 export async function PATCH(
   request: Request,
@@ -14,17 +11,17 @@ export async function PATCH(
 ) {
   try {
     await requireRole(UserRole.ADMIN);
-    const { status } = schema.parse(await request.json());
+    const { status } = orderStatusPatchSchema.parse(await request.json());
     const { id } = await context.params;
 
-    const order = await db.order.update({
-      where: { id },
-      data: { status },
-    });
+    const order = await setOrderStatus(id, status);
 
     return ok(order);
   } catch (error) {
-    if (error instanceof z.ZodError) return fail("Invalid payload", 400);
+    if (error instanceof z.ZodError) return fail("Payload inválido", 400);
+    if (error instanceof Error && !["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)) {
+      return fail(error.message, 400);
+    }
     return mapAuthError(error);
   }
 }

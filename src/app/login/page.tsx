@@ -20,7 +20,7 @@ export default function LoginPage() {
     });
 
     if (!response.ok) {
-      setError("Invalid credentials.");
+      setError("Credenciais inválidas.");
       return;
     }
 
@@ -31,7 +31,7 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto w-full max-w-sm p-6">
-      <h1 className="text-xl font-semibold">Login</h1>
+      <h1 className="text-xl font-semibold">Entrar</h1>
       <p className="mt-1 text-sm text-zinc-600">
         Demo admin: admin@appvendas.com / admin123
       </p>
@@ -40,18 +40,18 @@ export default function LoginPage() {
           className="w-full rounded border p-2"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="Email"
+          placeholder="E-mail"
         />
         <input
           className="w-full rounded border p-2"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           type="password"
-          placeholder="Password"
+          placeholder="Senha"
         />
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button className="w-full rounded bg-black p-2 text-white" type="submit">
-          Sign in
+          Acessar
         </button>
       </form>
     </div>

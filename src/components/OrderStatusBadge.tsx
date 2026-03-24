@@ -1,9 +1,10 @@
 import type { OrderStatus } from "@prisma/client";
 
 const labelByStatus: Record<OrderStatus, string> = {
-  PENDING: "Pending",
-  PREPARING: "Preparing",
-  SHIPPED: "Shipped",
+  PENDING: "Pendente",
+  PREPARING: "Em preparação",
+  SHIPPED: "Enviado",
+  CANCELLED: "Cancelado",
 };
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
