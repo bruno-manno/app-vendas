@@ -21,13 +21,13 @@ export async function verifyPassword(value: string, hash: string) {
 }
 
 export function signAuthToken(payload: AuthPayload) {
-  const secret = process.env.JWT_SECRET;
+  const secret = process.env.JWT_SECRET?.trim();
   if (!secret) throw new Error("JWT_SECRET is not set.");
   return jwt.sign(payload, secret, { expiresIn: "7d" });
 }
 
 export function verifyAuthToken(token: string) {
-  const secret = process.env.JWT_SECRET;
+  const secret = process.env.JWT_SECRET?.trim();
   if (!secret) throw new Error("JWT_SECRET is not set.");
   return jwt.verify(token, secret) as AuthPayload;
 }
