@@ -1,24 +1,15 @@
-import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import { UserRole } from "@prisma/client";
 import { db } from "@/server/db/client";
 
-const AUTH_COOKIE = "appvendas_token";
+export const AUTH_COOKIE = "appvendas_token";
 
-type AuthPayload = {
+export type AuthPayload = {
   userId: string;
   role: UserRole;
   email: string;
 };
-
-export async function hashPassword(value: string) {
-  return bcrypt.hash(value, 10);
-}
-
-export async function verifyPassword(value: string, hash: string) {
-  return bcrypt.compare(value, hash);
-}
 
 export function signAuthToken(payload: AuthPayload) {
   const secret = process.env.JWT_SECRET?.trim();
@@ -63,28 +54,4 @@ export async function getCurrentUser() {
   } catch {
     return null;
   }
-}
-
-export async function requireAuth() {
-  const user = await getCurrentUser();
-  if (!user) {
-    throw new Error("UNAUTHORIZED");
-  }
-  return user;
-}
-
-export async function requireRole(role: UserRole) {
-  const user = await requireAuth();
-  if (user.role !== role) {
-    throw new Error("FORBIDDEN");
-  }
-  return user;
-}
-
-export async function requireAdmin() {
-  return requireRole(UserRole.ADMIN);
-}
-
-export async function requireReseller() {
-  return requireRole(UserRole.RESELLER);
 }

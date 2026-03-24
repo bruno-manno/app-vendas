@@ -105,7 +105,7 @@ export default function ResellerBalancePage() {
 
       <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
         <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-          Pedidos recentes
+          Pedidos Recentes
         </h2>
         {recentOrders.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-600">Nenhum pedido ainda.</p>
@@ -136,7 +136,7 @@ export default function ResellerBalancePage() {
 
       <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
         <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-          Histórico de pagamentos
+          Histórico de Pagamentos
         </h2>
         {payments.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-600">Nenhum pagamento registrado.</p>

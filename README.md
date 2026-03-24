@@ -25,7 +25,8 @@ All **user-facing UI copy** is in **Brazilian Portuguese (pt-BR)**. Application 
 | `src/server/db` | Prisma client singleton |
 | `src/server/services` | Business logic: orders, stock, balances, payments, admin dashboard aggregates |
 | `src/server/validation` | Zod schemas (pt-BR error messages) + Zod error helpers |
-| `src/lib` | Auth (`requireAdmin` / `requireReseller`), API response helpers, structured `logEvent` |
+| `src/lib` | API helpers, structured `logEvent` |
+| `src/lib/auth` | Session JWT/cookies, password helpers, [`requireRole.ts`](src/lib/auth/requireRole.ts) (`requireAdmin` / `requireReseller`) |
 | `prisma` | Schema, migrations, seed |
 
 ## Reliability & architecture (POC improvements)
@@ -57,7 +58,7 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 
 - `requireAdmin()` — `/api/admin/*`
 - `requireReseller()` — `/api/reseller/*`
-- Implemented on top of `requireRole` / JWT cookie verification in `src/lib/auth.ts`.
+- Implemented via `requireAdmin` / `requireReseller` in [`src/lib/auth/requireRole.ts`](src/lib/auth/requireRole.ts) (barrel re-export from [`src/lib/auth/index.ts`](src/lib/auth/index.ts)).
 
 ### Balance
 

@@ -46,22 +46,21 @@ export async function createOrderForReseller(
       }> = [];
       let totalAmount = 0;
 
-      const variantIds = aggregated.map((i) => i.variantId);
-      const variants = await tx.productVariant.findMany({
-        where: { id: { in: variantIds } },
-      });
-      const byId = new Map(variants.map((v) => [v.id, v]));
-
       for (const item of aggregated) {
-        const variant = byId.get(item.variantId);
+        // 1) Load variant (fresh read under SERIALIZABLE)
+        const variant = await tx.productVariant.findUnique({
+          where: { id: item.variantId },
+        });
         if (!variant) {
           throw new Error("Variante não encontrada.");
         }
 
+        // 2) Check stock before mutating
         if (variant.stockQuantity < item.quantity) {
           throw new Error(STOCK_INSUFFICIENT_MSG);
         }
 
+        // 3) Decrease stock atomically (never negative)
         const updateResult = await tx.productVariant.updateMany({
           where: {
             id: item.variantId,
@@ -88,6 +87,7 @@ export async function createOrderForReseller(
         });
       }
 
+      // 4) Create order and order items (nested create)
       const order = await tx.order.create({
         data: {
           resellerId,
