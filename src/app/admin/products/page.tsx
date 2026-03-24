@@ -16,8 +16,8 @@ export default function AdminProductsPage() {
   async function loadProducts() {
     const response = await fetch("/api/products");
     if (!response.ok) return;
-    const data = await response.json();
-    setProducts(data);
+    const data: unknown = await response.json();
+    setProducts(Array.isArray(data) ? data : []);
   }
 
   useEffect(() => {

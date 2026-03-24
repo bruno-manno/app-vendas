@@ -26,7 +26,8 @@ export default function AdminOrdersPage() {
   async function loadOrders() {
     const response = await fetch("/api/admin/orders");
     if (!response.ok) return;
-    setOrders(await response.json());
+    const data: unknown = await response.json();
+    setOrders(Array.isArray(data) ? data : []);
   }
 
   useEffect(() => {

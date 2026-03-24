@@ -22,11 +22,23 @@ type ResellerOrder = {
 
 export default function ResellerOrdersPage() {
   const [orders, setOrders] = useState<ResellerOrder[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/reseller/orders")
-      .then((response) => response.json())
-      .then((data) => setOrders(data));
+    void fetch("/api/reseller/orders").then(async (response) => {
+      const data: unknown = await response.json();
+      if (!response.ok || !Array.isArray(data)) {
+        setOrders([]);
+        setLoadError(
+          response.status === 401 || response.status === 403
+            ? "Faça login como revendedora para ver seus pedidos."
+            : "Não foi possível carregar os pedidos.",
+        );
+        return;
+      }
+      setLoadError(null);
+      setOrders(data);
+    });
   }, []);
 
   return (
@@ -37,7 +49,15 @@ export default function ResellerOrdersPage() {
           Voltar ao catálogo
         </a>
       </div>
+      {loadError && (
+        <p className="mb-3 text-sm text-amber-800" role="alert">
+          {loadError}
+        </p>
+      )}
       <div className="space-y-3">
+        {!loadError && orders.length === 0 && (
+          <p className="text-sm text-zinc-600">Nenhum pedido ainda.</p>
+        )}
         {orders.map((order) => (
           <article key={order.id} className="rounded border p-3">
             <div className="flex items-center justify-between">

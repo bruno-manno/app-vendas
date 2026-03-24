@@ -34,8 +34,8 @@ export default function ResellerCatalogPage() {
       setMessage("Não foi possível carregar o catálogo. Faça login novamente.");
       return;
     }
-    const data = await response.json();
-    setProducts(data);
+    const data: unknown = await response.json();
+    setProducts(Array.isArray(data) ? data : []);
   }, [debouncedName, sizeFilter, colorFilter]);
 
   useEffect(() => {
