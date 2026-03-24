@@ -19,12 +19,20 @@ export default function LoginPage() {
       body: JSON.stringify({ email, password }),
     });
 
+    const data = (await response.json()) as { error?: string; role?: string };
+
     if (!response.ok) {
-      setError("Credenciais inválidas.");
+      setError(
+        typeof data.error === "string"
+          ? data.error
+          : response.status === 401
+            ? "Credenciais inválidas."
+            : "Não foi possível entrar. Tente novamente.",
+      );
       return;
     }
 
-    const user = await response.json();
+    const user = data as { role: string };
     if (user.role === "ADMIN") router.push("/admin/products");
     else router.push("/reseller/catalog");
   }
@@ -33,7 +41,8 @@ export default function LoginPage() {
     <div className="mx-auto w-full max-w-sm p-6">
       <h1 className="text-xl font-semibold">Entrar</h1>
       <p className="mt-1 text-sm text-zinc-600">
-        Demo admin: admin@appvendas.com / admin123
+        Demo admin: admin@appvendas.com / admin123 — revendedora: reseller@appvendas.com /
+        reseller123
       </p>
       <form className="mt-4 space-y-3" onSubmit={onSubmit}>
         <input

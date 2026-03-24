@@ -21,14 +21,24 @@ export default function AdminBalancesPage() {
   const [balance, setBalance] = useState<Balance | null>(null);
   const [amount, setAmount] = useState("0");
   const [note, setNote] = useState("");
+  const [resellersError, setResellersError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/admin/resellers")
-      .then((response) => response.json())
-      .then((data) => {
-        setResellers(data);
-        if (data[0]?.id) setSelectedResellerId(data[0].id);
-      });
+    void fetch("/api/admin/resellers").then(async (response) => {
+      const data: unknown = await response.json();
+      if (!response.ok || !Array.isArray(data)) {
+        setResellers([]);
+        setResellersError(
+          response.status === 401 || response.status === 403
+            ? "Faça login como administradora para ver os saldos."
+            : "Não foi possível carregar as revendedoras.",
+        );
+        return;
+      }
+      setResellersError(null);
+      setResellers(data);
+      if (data[0]?.id) setSelectedResellerId(data[0].id);
+    });
   }, []);
 
   useEffect(() => {
@@ -86,6 +96,12 @@ export default function AdminBalancesPage() {
           Produtos
         </a>
       </div>
+
+      {resellersError && (
+        <p className="mb-3 text-sm text-amber-800" role="alert">
+          {resellersError}
+        </p>
+      )}
 
       <select
         className="mb-4 w-full rounded border p-2"

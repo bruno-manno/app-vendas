@@ -29,7 +29,14 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof z.ZodError) return fail("Dados inválidos", 400);
-    return fail("Dados inválidos", 400);
+    if (error instanceof Error && error.message.includes("JWT_SECRET")) {
+      return fail(
+        "Servidor sem JWT_SECRET. Copie .env.example para .env e defina JWT_SECRET.",
+        500,
+      );
+    }
+    console.error("[auth/login]", error);
+    return fail("Erro interno do servidor", 500);
   }
 }
 
