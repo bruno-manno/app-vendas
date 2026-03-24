@@ -22,6 +22,9 @@ const statusLabel: Record<string, string> = {
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null,
+  );
 
   async function loadOrders() {
     const response = await fetch("/api/admin/orders");
@@ -35,12 +38,31 @@ export default function AdminOrdersPage() {
   }, []);
 
   async function updateStatus(orderId: string, status: OrderStatus) {
-    await fetch(`/api/admin/orders/${orderId}/status`, {
+    setFeedback(null);
+    const response = await fetch(`/api/admin/orders/${orderId}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
+    const payload = (await response.json()) as { error?: string };
+
+    if (!response.ok) {
+      setFeedback({
+        type: "err",
+        text:
+          typeof payload.error === "string"
+            ? payload.error
+            : "Não foi possível atualizar o pedido.",
+      });
+      return;
+    }
+
+    setFeedback({ type: "ok", text: "Pedido atualizado." });
     await loadOrders();
+  }
+
+  function canCancel(status: OrderStatus) {
+    return status === "PENDING" || status === "PREPARING";
   }
 
   return (
@@ -51,6 +73,14 @@ export default function AdminOrdersPage() {
           Produtos
         </a>
       </div>
+      {feedback && (
+        <p
+          className={`mb-3 text-sm ${feedback.type === "ok" ? "text-emerald-600" : "text-red-600"}`}
+          role="status"
+        >
+          {feedback.text}
+        </p>
+      )}
       <div className="space-y-2">
         {orders.map((order) => (
           <article key={order.id} className="rounded border p-3">
@@ -61,29 +91,36 @@ export default function AdminOrdersPage() {
               <OrderStatusBadge status={order.status} />
             </div>
             <p className="mt-1 text-sm">Total: R$ {Number(order.totalAmount).toFixed(2)}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               {workflowStatuses.map((status) => (
                 <button
                   key={status}
                   type="button"
-                  className="rounded border px-2 py-1 text-xs"
+                  className="rounded border px-2 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40"
                   onClick={() => void updateStatus(order.id, status)}
                   disabled={order.status === "CANCELLED"}
                 >
                   {statusLabel[status]}
                 </button>
               ))}
-              <button
-                type="button"
-                className="rounded border border-red-200 px-2 py-1 text-xs text-red-800"
-                onClick={() => void updateStatus(order.id, "CANCELLED")}
-                disabled={
-                  order.status === "CANCELLED" ||
-                  order.status === "SHIPPED"
-                }
-              >
-                Cancelar pedido
-              </button>
+              {order.status === "CANCELLED" ? (
+                <span className="text-xs text-zinc-500">Pedido cancelado.</span>
+              ) : canCancel(order.status) ? (
+                <button
+                  type="button"
+                  className="rounded border border-red-400 bg-red-950/40 px-3 py-1.5 text-xs font-medium text-red-100 hover:bg-red-950/60"
+                  onClick={() => void updateStatus(order.id, "CANCELLED")}
+                >
+                  Cancelar pedido
+                </button>
+              ) : (
+                <span
+                  className="max-w-xs text-xs text-zinc-500"
+                  title="Somente pedidos pendentes ou em preparação podem ser cancelados."
+                >
+                  Cancelamento indisponível (pedido já enviado).
+                </span>
+              )}
             </div>
           </article>
         ))}

@@ -6,10 +6,19 @@ export const loginSchema = z.object({
   password: z.string().min(6),
 });
 
+const variantRowSchema = z.object({
+  size: z.string().min(1),
+  color: z.string().min(1),
+  stockQuantity: z.number().int().min(0),
+  resellerPrice: z.number().nonnegative(),
+});
+
+/** Create product with at least one variant (admin) */
 export const createProductSchema = z.object({
   name: z.string().min(2),
   description: z.string().optional(),
   imageUrl: z.string().optional(),
+  variants: z.array(variantRowSchema).min(1),
 });
 
 export const updateProductSchema = z.object({
