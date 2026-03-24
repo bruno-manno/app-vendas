@@ -22,11 +22,31 @@ export default function ResellerBalancePage() {
 
   useEffect(() => {
     void Promise.all([
-      fetch("/api/reseller/balance").then((r) => r.json()),
-      fetch("/api/reseller/payments").then((r) => r.json()),
-    ]).then(([balanceData, paymentsData]) => {
-      setBalance(balanceData);
-      setPayments(Array.isArray(paymentsData) ? paymentsData : []);
+      fetch("/api/reseller/balance"),
+      fetch("/api/reseller/payments"),
+    ]).then(async ([balanceRes, paymentsRes]) => {
+      if (balanceRes.ok) {
+        const balanceData = (await balanceRes.json()) as Balance;
+        if (
+          balanceData &&
+          typeof balanceData.totalOrders === "number" &&
+          typeof balanceData.totalPayments === "number" &&
+          typeof balanceData.currentBalance === "number"
+        ) {
+          setBalance(balanceData);
+        } else {
+          setBalance(null);
+        }
+      } else {
+        setBalance(null);
+      }
+
+      if (paymentsRes.ok) {
+        const paymentsData = await paymentsRes.json();
+        setPayments(Array.isArray(paymentsData) ? paymentsData : []);
+      } else {
+        setPayments([]);
+      }
     });
   }, []);
 
@@ -38,7 +58,13 @@ export default function ResellerBalancePage() {
           Voltar ao catálogo
         </a>
       </div>
-      {balance && <BalanceSummary {...balance} />}
+      {balance ? (
+        <BalanceSummary {...balance} />
+      ) : (
+        <p className="text-sm text-zinc-600">
+          Não foi possível carregar o saldo. Faça login como revendedora.
+        </p>
+      )}
 
       <section className="mt-6 rounded border p-4">
         <h2 className="text-lg font-semibold">Histórico de pagamentos</h2>

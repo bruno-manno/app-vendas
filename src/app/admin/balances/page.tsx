@@ -33,9 +33,22 @@ export default function AdminBalancesPage() {
 
   useEffect(() => {
     if (!selectedResellerId) return;
-    fetch(`/api/admin/resellers/${selectedResellerId}/balance`)
-      .then((response) => response.json())
-      .then((data) => setBalance(data));
+    void fetch(`/api/admin/resellers/${selectedResellerId}/balance`).then(async (response) => {
+      if (!response.ok) {
+        setBalance(null);
+        return;
+      }
+      const data = (await response.json()) as Balance;
+      if (
+        typeof data.totalOrders === "number" &&
+        typeof data.totalPayments === "number" &&
+        typeof data.currentBalance === "number"
+      ) {
+        setBalance(data);
+      } else {
+        setBalance(null);
+      }
+    });
   }, [selectedResellerId]);
 
   async function registerPayment(event: React.FormEvent<HTMLFormElement>) {
@@ -51,7 +64,16 @@ export default function AdminBalancesPage() {
     });
 
     const response = await fetch(`/api/admin/resellers/${selectedResellerId}/balance`);
-    setBalance(await response.json());
+    if (response.ok) {
+      const data = (await response.json()) as Balance;
+      if (
+        typeof data.totalOrders === "number" &&
+        typeof data.totalPayments === "number" &&
+        typeof data.currentBalance === "number"
+      ) {
+        setBalance(data);
+      }
+    }
     setAmount("0");
     setNote("");
   }
