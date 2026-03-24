@@ -2,59 +2,71 @@ import { z } from "zod";
 import { OrderStatus } from "@prisma/client";
 
 export const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
+  email: z.string().email({ message: "E-mail inválido." }),
+  password: z.string().min(6, { message: "A senha deve ter pelo menos 6 caracteres." }),
 });
 
 const variantRowSchema = z.object({
-  size: z.string().min(1),
-  color: z.string().min(1),
-  stockQuantity: z.number().int().min(0),
-  resellerPrice: z.number().nonnegative(),
+  size: z.string().min(1, { message: "Informe o tamanho." }),
+  color: z.string().min(1, { message: "Informe a cor." }),
+  stockQuantity: z.number().int({ message: "Estoque deve ser um número inteiro." }).min(0, {
+    message: "O estoque não pode ser negativo.",
+  }),
+  resellerPrice: z.number().nonnegative({ message: "O preço revendedora deve ser zero ou maior." }),
 });
 
 /** Create product with at least one variant (admin) */
 export const createProductSchema = z.object({
-  name: z.string().min(2),
+  name: z.string().min(2, { message: "O nome do produto deve ter pelo menos 2 caracteres." }),
   description: z.string().optional(),
   imageUrl: z.string().optional(),
-  variants: z.array(variantRowSchema).min(1),
+  variants: z
+    .array(variantRowSchema)
+    .min(1, { message: "Adicione pelo menos uma variante." }),
 });
 
 export const updateProductSchema = z.object({
-  name: z.string().min(2).optional(),
+  name: z.string().min(2, { message: "O nome do produto deve ter pelo menos 2 caracteres." }).optional(),
   description: z.string().nullable().optional(),
   imageUrl: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
 });
 
 export const productImageSchema = z.object({
-  imageUrl: z.string().min(1),
+  imageUrl: z.string().min(1, { message: "Informe a URL da imagem." }),
 });
 
 export const variantsUpsertSchema = z.object({
   variants: z.array(
     z.object({
-      size: z.string().min(1),
-      color: z.string().min(1),
-      stockQuantity: z.number().int().min(0),
-      resellerPrice: z.number().nonnegative(),
+      size: z.string().min(1, { message: "Informe o tamanho." }),
+      color: z.string().min(1, { message: "Informe a cor." }),
+      stockQuantity: z.number().int({ message: "Estoque deve ser um número inteiro." }).min(0, {
+        message: "O estoque não pode ser negativo.",
+      }),
+      resellerPrice: z.number().nonnegative({
+        message: "O preço revendedora deve ser zero ou maior.",
+      }),
     }),
   ),
 });
 
 export const checkoutSchema = z.object({
-  items: z.array(
-    z.object({
-      variantId: z.string().min(1),
-      quantity: z.number().int().min(1),
-    }),
-  ),
+  items: z
+    .array(
+      z.object({
+        variantId: z.string().min(1, { message: "Selecione uma variante válida." }),
+        quantity: z.number().int({ message: "Quantidade inválida." }).min(1, {
+          message: "Quantidade inválida.",
+        }),
+      }),
+    )
+    .min(1, { message: "O carrinho está vazio." }),
 });
 
 export const paymentCreateSchema = z.object({
-  resellerId: z.string().min(1),
-  amount: z.number().positive(),
+  resellerId: z.string().min(1, { message: "Selecione uma revendedora." }),
+  amount: z.number().positive({ message: "O valor do pagamento deve ser maior que zero." }),
   note: z.string().optional(),
 });
 
@@ -63,13 +75,18 @@ export const orderStatusPatchSchema = z.object({
 });
 
 export const variantStockPatchSchema = z.object({
-  action: z.enum(["increase", "decrease"]),
-  quantity: z.number().int().positive(),
+  action: z.enum(["increase", "decrease"], {
+    message: "Ação inválida. Use increase ou decrease.",
+  }),
+  quantity: z
+    .number({ message: "Quantidade inválida." })
+    .int({ message: "Quantidade inválida." })
+    .positive({ message: "Quantidade inválida." }),
 });
 
 /** Query params for GET /api/products (catalog filters) */
 export const catalogQuerySchema = z.object({
-  name: z.string().max(200),
-  size: z.string().max(100),
-  color: z.string().max(100),
+  name: z.string().max(200, { message: "Filtro de nome muito longo." }),
+  size: z.string().max(100, { message: "Filtro de tamanho muito longo." }),
+  color: z.string().max(100, { message: "Filtro de cor muito longo." }),
 });

@@ -15,7 +15,7 @@ const workflowStatuses: OrderStatus[] = ["PENDING", "PREPARING", "SHIPPED"];
 
 const statusLabel: Record<string, string> = {
   PENDING: "Pendente",
-  PREPARING: "Em preparação",
+  PREPARING: "Preparando",
   SHIPPED: "Enviado",
   CANCELLED: "Cancelado",
 };
@@ -67,11 +67,11 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl p-4">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Pedidos</h1>
-        <a className="text-sm underline" href="/admin/products">
-          Produtos
-        </a>
+      <div className="mb-4">
+        <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Pedidos</h1>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          Atualize o status dos pedidos das revendedoras.
+        </p>
       </div>
       {feedback && (
         <p

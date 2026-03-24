@@ -1,6 +1,5 @@
-import { UserRole } from "@prisma/client";
 import { mapAuthError, ok } from "@/lib/api";
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { getResellerBalance } from "@/server/services/balance.service";
 
 export async function GET(
@@ -8,7 +7,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(UserRole.ADMIN);
+    await requireAdmin();
     const { id } = await context.params;
     const balance = await getResellerBalance(id);
     return ok(balance);

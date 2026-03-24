@@ -1,11 +1,10 @@
-import { UserRole } from "@prisma/client";
 import { db } from "@/server/db/client";
 import { mapAuthError, ok } from "@/lib/api";
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 
 export async function GET() {
   try {
-    await requireRole(UserRole.ADMIN);
+    await requireAdmin();
     const orders = await db.order.findMany({
       include: {
         reseller: {

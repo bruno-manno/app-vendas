@@ -80,3 +80,11 @@ export async function requireRole(role: UserRole) {
   }
   return user;
 }
+
+export async function requireAdmin() {
+  return requireRole(UserRole.ADMIN);
+}
+
+export async function requireReseller() {
+  return requireRole(UserRole.RESELLER);
+}

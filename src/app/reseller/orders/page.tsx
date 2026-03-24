@@ -43,11 +43,11 @@ export default function ResellerOrdersPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl p-4">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Meus pedidos</h1>
-        <a className="text-sm underline" href="/reseller/catalog">
-          Voltar ao catálogo
-        </a>
+      <div className="mb-4">
+        <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Meus pedidos</h1>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          Acompanhe o status das suas compras.
+        </p>
       </div>
       {loadError && (
         <p className="mb-3 text-sm text-amber-800" role="alert">

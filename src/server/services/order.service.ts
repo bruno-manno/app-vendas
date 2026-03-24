@@ -1,12 +1,30 @@
 import { Prisma, OrderStatus } from "@prisma/client";
+import { logEvent } from "@/lib/logger";
 import { db } from "@/server/db/client";
 
 const CANCELLABLE_STATUSES: OrderStatus[] = [OrderStatus.PENDING, OrderStatus.PREPARING];
+
+const STOCK_INSUFFICIENT_MSG = "Estoque insuficiente para este produto.";
 
 type CheckoutItem = {
   variantId: string;
   quantity: number;
 };
+
+/** Merge duplicate variant lines in the cart (same variantId). */
+function aggregateQuantities(items: CheckoutItem[]): CheckoutItem[] {
+  const map = new Map<string, number>();
+  for (const item of items) {
+    if (item.quantity <= 0) {
+      throw new Error("Quantidade inválida.");
+    }
+    map.set(item.variantId, (map.get(item.variantId) ?? 0) + item.quantity);
+  }
+  return Array.from(map.entries()).map(([variantId, quantity]) => ({
+    variantId,
+    quantity,
+  }));
+}
 
 export async function createOrderForReseller(
   resellerId: string,
@@ -16,80 +34,100 @@ export async function createOrderForReseller(
     throw new Error("O carrinho está vazio.");
   }
 
-  return db.$transaction(async (tx) => {
-    const resolvedItems = [];
-    let totalAmount = 0;
+  const aggregated = aggregateQuantities(items);
 
-    for (const item of items) {
-      if (item.quantity <= 0) {
-        throw new Error("A quantidade deve ser maior que zero.");
-      }
+  return db.$transaction(
+    async (tx) => {
+      const resolvedItems: Array<{
+        variantId: string;
+        quantity: number;
+        unitPrice: number;
+        lineTotal: number;
+      }> = [];
+      let totalAmount = 0;
 
-      const variant = await tx.productVariant.findUnique({
-        where: { id: item.variantId },
+      const variantIds = aggregated.map((i) => i.variantId);
+      const variants = await tx.productVariant.findMany({
+        where: { id: { in: variantIds } },
       });
+      const byId = new Map(variants.map((v) => [v.id, v]));
 
-      if (!variant) {
-        throw new Error("Variante não encontrada.");
+      for (const item of aggregated) {
+        const variant = byId.get(item.variantId);
+        if (!variant) {
+          throw new Error("Variante não encontrada.");
+        }
+
+        if (variant.stockQuantity < item.quantity) {
+          throw new Error(STOCK_INSUFFICIENT_MSG);
+        }
+
+        const updateResult = await tx.productVariant.updateMany({
+          where: {
+            id: item.variantId,
+            stockQuantity: { gte: item.quantity },
+          },
+          data: {
+            stockQuantity: { decrement: item.quantity },
+          },
+        });
+
+        if (updateResult.count === 0) {
+          throw new Error(STOCK_INSUFFICIENT_MSG);
+        }
+
+        const unitPrice = Number(variant.resellerPrice);
+        const lineTotal = unitPrice * item.quantity;
+        totalAmount += lineTotal;
+
+        resolvedItems.push({
+          variantId: variant.id,
+          quantity: item.quantity,
+          unitPrice,
+          lineTotal,
+        });
       }
 
-      const updateResult = await tx.productVariant.updateMany({
-        where: {
-          id: item.variantId,
-          stockQuantity: { gte: item.quantity },
-        },
+      const order = await tx.order.create({
         data: {
-          stockQuantity: { decrement: item.quantity },
+          resellerId,
+          status: OrderStatus.PENDING,
+          totalAmount: new Prisma.Decimal(totalAmount),
+          items: {
+            create: resolvedItems.map((row) => ({
+              variantId: row.variantId,
+              quantity: row.quantity,
+              unitPrice: new Prisma.Decimal(row.unitPrice),
+              lineTotal: new Prisma.Decimal(row.lineTotal),
+            })),
+          },
         },
-      });
-
-      if (updateResult.count === 0) {
-        throw new Error(
-          `Estoque insuficiente para ${variant.size}/${variant.color}.`,
-        );
-      }
-
-      const unitPrice = Number(variant.resellerPrice);
-      const lineTotal = unitPrice * item.quantity;
-      totalAmount += lineTotal;
-
-      resolvedItems.push({
-        variantId: variant.id,
-        quantity: item.quantity,
-        unitPrice,
-        lineTotal,
-      });
-    }
-
-    const order = await tx.order.create({
-      data: {
-        resellerId,
-        status: OrderStatus.PENDING,
-        totalAmount: new Prisma.Decimal(totalAmount),
-        items: {
-          create: resolvedItems.map((item) => ({
-            variantId: item.variantId,
-            quantity: item.quantity,
-            unitPrice: new Prisma.Decimal(item.unitPrice),
-            lineTotal: new Prisma.Decimal(item.lineTotal),
-          })),
-        },
-      },
-      include: {
-        items: {
-          include: {
-            variant: {
-              include: {
-                product: true,
+        include: {
+          items: {
+            include: {
+              variant: {
+                include: {
+                  product: true,
+                },
               },
             },
           },
         },
-      },
-    });
+      });
 
-    return order;
-  });
+      logEvent("order.created", {
+        orderId: order.id,
+        resellerId,
+        itemCount: resolvedItems.length,
+        totalAmount,
+      });
+
+      return order;
+    },
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    },
+  );
 }
 
 export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
@@ -119,9 +157,15 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
           where: { id: item.variantId },
           data: { stockQuantity: { increment: item.quantity } },
         });
+        logEvent("stock.updated", {
+          reason: "order_cancelled",
+          orderId,
+          variantId: item.variantId,
+          delta: item.quantity,
+        });
       }
 
-      return tx.order.update({
+      const updated = await tx.order.update({
         where: { id: orderId },
         data: { status: OrderStatus.CANCELLED },
         include: {
@@ -137,9 +181,18 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
           },
         },
       });
+
+      logEvent("order.status_changed", {
+        orderId,
+        resellerId: order.resellerId,
+        from: order.status,
+        to: OrderStatus.CANCELLED,
+      });
+
+      return updated;
     }
 
-    return tx.order.update({
+    const updated = await tx.order.update({
       where: { id: orderId },
       data: { status: newStatus },
       include: {
@@ -155,5 +208,14 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
         },
       },
     });
+
+    logEvent("order.status_changed", {
+      orderId,
+      resellerId: order.resellerId,
+      from: order.status,
+      to: newStatus,
+    });
+
+    return updated;
   });
 }

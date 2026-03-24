@@ -75,19 +75,11 @@ export default function ResellerCatalogPage() {
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 md:grid-cols-[2fr_1fr]">
       <main>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">Catálogo</h1>
-          <div className="flex flex-wrap gap-3 text-sm">
-            <a className="underline" href="/reseller/orders">
-              Pedidos
-            </a>
-            <a className="underline" href="/reseller/balance">
-              Saldo
-            </a>
-            <a className="underline" href="/login">
-              Entrar
-            </a>
-          </div>
+        <div className="mb-4">
+          <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Catálogo</h1>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            Selecione tamanho e cor e adicione ao carrinho.
+          </p>
         </div>
 
         <div className="mb-4 grid gap-2 rounded border p-3 md:grid-cols-3">

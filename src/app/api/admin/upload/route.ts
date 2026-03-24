@@ -1,15 +1,14 @@
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
-import { UserRole } from "@prisma/client";
 import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 export async function POST(request: Request) {
   try {
-    await requireRole(UserRole.ADMIN);
+    await requireAdmin();
 
     const formData = await request.formData();
     const file = formData.get("file");

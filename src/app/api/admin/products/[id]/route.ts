@@ -1,16 +1,16 @@
 import { z } from "zod";
-import { UserRole } from "@prisma/client";
 import { db } from "@/server/db/client";
 import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { updateProductSchema } from "@/server/validation/schemas";
+import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(UserRole.ADMIN);
+    await requireAdmin();
     const body = updateProductSchema.parse(await request.json());
     const { id } = await context.params;
 
@@ -21,7 +21,7 @@ export async function PATCH(
 
     return ok(product);
   } catch (error) {
-    if (error instanceof z.ZodError) return fail("Payload inválido", 400);
+    if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
     return mapAuthError(error);
   }
 }

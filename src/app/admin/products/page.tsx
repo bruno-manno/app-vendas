@@ -211,16 +211,11 @@ export default function AdminProductsPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl p-4">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Produtos</h1>
-        <div className="flex gap-3 text-sm">
-          <a className="underline" href="/admin/orders">
-            Pedidos
-          </a>
-          <a className="underline" href="/admin/balances">
-            Saldos
-          </a>
-        </div>
+      <div className="mb-4">
+        <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Produtos</h1>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          Cadastro e gestão de variantes.
+        </p>
       </div>
 
       {message && (

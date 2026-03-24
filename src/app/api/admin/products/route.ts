@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { UserRole } from "@prisma/client";
 import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { createProductWithVariants } from "@/server/services/product.service";
 import { createProductSchema } from "@/server/validation/schemas";
+import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
 export async function POST(request: Request) {
   try {
-    await requireRole(UserRole.ADMIN);
+    await requireAdmin();
     const body = createProductSchema.parse(await request.json());
 
     const product = await createProductWithVariants({
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
     return ok(product, 201);
   } catch (error) {
-    if (error instanceof z.ZodError) return fail("Payload inválido", 400);
+    if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
     if (error instanceof Error && !["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)) {
       return fail(error.message, 400);
     }

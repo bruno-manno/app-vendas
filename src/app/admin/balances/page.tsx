@@ -90,11 +90,13 @@ export default function AdminBalancesPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl p-4">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Saldos das revendedoras</h1>
-        <a className="text-sm underline" href="/admin/products">
-          Produtos
-        </a>
+      <div className="mb-4">
+        <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
+          Saldos das revendedoras
+        </h1>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          Consulte saldos e registre pagamentos recebidos.
+        </p>
       </div>
 
       {resellersError && (

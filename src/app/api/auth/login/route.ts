@@ -5,6 +5,7 @@ import { db } from "@/server/db/client";
 import { fail, ok } from "@/lib/api";
 import { setAuthCookie, verifyPassword } from "@/lib/auth";
 import { loginSchema } from "@/server/validation/schemas";
+import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
 function mapPrismaLoginError(error: unknown) {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
       role: user.role,
     });
   } catch (error) {
-    if (error instanceof z.ZodError) return fail("Dados inválidos", 400);
+    if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
     if (error instanceof Error && error.message.includes("JWT_SECRET")) {
       return fail(
         "Servidor sem JWT_SECRET. Copie .env.example para .env e defina JWT_SECRET.",

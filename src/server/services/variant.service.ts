@@ -1,3 +1,4 @@
+import { logEvent } from "@/lib/logger";
 import { db } from "@/server/db/client";
 
 export type StockAdjustmentAction = "increase" | "decrease";
@@ -21,10 +22,17 @@ export async function adjustVariantStock(
     }
 
     if (action === "increase") {
-      return tx.productVariant.update({
+      const updated = await tx.productVariant.update({
         where: { id: variantId },
         data: { stockQuantity: { increment: quantity } },
       });
+      logEvent("stock.updated", {
+        variantId,
+        action: "increase",
+        quantity,
+        newStock: updated.stockQuantity,
+      });
+      return updated;
     }
 
     const updateResult = await tx.productVariant.updateMany({
@@ -41,8 +49,15 @@ export async function adjustVariantStock(
       throw new Error("Estoque insuficiente para este ajuste.");
     }
 
-    return tx.productVariant.findUniqueOrThrow({
+    const updated = await tx.productVariant.findUniqueOrThrow({
       where: { id: variantId },
     });
+    logEvent("stock.updated", {
+      variantId,
+      action: "decrease",
+      quantity,
+      newStock: updated.stockQuantity,
+    });
+    return updated;
   });
 }

@@ -3,6 +3,7 @@ import { db } from "@/server/db/client";
 import { fail, mapAuthError, ok } from "@/lib/api";
 import { requireAuth } from "@/lib/auth";
 import { catalogQuerySchema } from "@/server/validation/schemas";
+import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
 export async function GET(request: Request) {
   try {
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
       color: searchParams.get("color") ?? "",
     });
     if (!parsed.success) {
-      return fail("Parâmetros de filtro inválidos", 400);
+      return fail(zodFirstErrorMessage(parsed.error), 400);
     }
     const name = parsed.data.name.trim();
     const size = parsed.data.size.trim();
