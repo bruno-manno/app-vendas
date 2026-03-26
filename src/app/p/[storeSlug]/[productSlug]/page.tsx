@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AddToCartButton } from "@/components/public/AddToCartButton";
+import { FloatingCartButton } from "@/components/public/FloatingCartButton";
 import { ProductShareButton } from "@/components/public/ProductShareButton";
 import { isValidPublicSlug } from "@/lib/public/slug";
 import { db } from "@/server/db/client";
@@ -149,6 +151,11 @@ export default async function PublicProductPage({ params, searchParams }: Props)
     ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`
     : "";
   const productPath = `/p/${product.store.slug}/${product.slug}`;
+  const cartSelectedVariant = selectedVariant ?? availableVariants[0] ?? null;
+  const cartSize = cartSelectedVariant?.size ?? (selectedSize || undefined);
+  const cartColor = cartSelectedVariant?.color ?? (selectedColor || undefined);
+  const cartLink = buildSelfLink(productPath, cartSize, cartColor);
+  const cartPrice = Number(cartSelectedVariant?.resellerPrice ?? minPrice);
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
@@ -231,13 +238,7 @@ export default async function PublicProductPage({ params, searchParams }: Props)
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
-              <p className="text-xs uppercase tracking-wide text-zinc-500">Variantes disponíveis</p>
-              <p className="mt-1 text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                {availableVariants.length}
-              </p>
-            </div>
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
               <p className="text-xs uppercase tracking-wide text-zinc-500">Tamanhos</p>
               <p className="mt-1 text-sm font-medium text-zinc-900 dark:text-zinc-100">
@@ -259,6 +260,14 @@ export default async function PublicProductPage({ params, searchParams }: Props)
           ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2">
+            <AddToCartButton
+              productId={product.id}
+              productName={product.name}
+              price={cartPrice}
+              variants={{ size: cartSize, color: cartColor }}
+              link={cartLink}
+              disabled={stockStatus === "Esgotado"}
+            />
             {whatsappLink ? (
               <a
                 href={whatsappLink}
@@ -281,6 +290,7 @@ export default async function PublicProductPage({ params, searchParams }: Props)
           </div>
         </div>
       </section>
+      <FloatingCartButton whatsappNumber={whatsappNumber} />
     </main>
   );
 }

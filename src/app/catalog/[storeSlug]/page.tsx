@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FloatingCartButton } from "@/components/public/FloatingCartButton";
 import { isValidPublicSlug } from "@/lib/public/slug";
 import { db } from "@/server/db/client";
 
 type Props = {
   params: Promise<{ storeSlug: string }>;
 };
+
+function getWhatsappNumber() {
+  const raw = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? process.env.WHATSAPP_NUMBER ?? "";
+  return raw.replace(/\D/g, "");
+}
 
 export default async function PublicCatalogPage({ params }: Props) {
   const { storeSlug } = await params;
@@ -17,6 +23,7 @@ export default async function PublicCatalogPage({ params }: Props) {
   });
 
   if (!store) notFound();
+  const whatsappNumber = getWhatsappNumber();
 
   const products = await db.product.findMany({
     where: {
@@ -86,6 +93,7 @@ export default async function PublicCatalogPage({ params }: Props) {
           })}
         </section>
       )}
+      <FloatingCartButton whatsappNumber={whatsappNumber} />
     </main>
   );
 }
