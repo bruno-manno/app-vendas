@@ -1,0 +1,69 @@
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+const DEFAULT_STORE_NAME = process.env.DEFAULT_STORE_NAME?.trim() || "Loja padrão";
+
+async function main() {
+  const store = await prisma.store.upsert({
+    where: { name: DEFAULT_STORE_NAME },
+    update: {},
+    create: { name: DEFAULT_STORE_NAME },
+    select: { id: true, name: true },
+  });
+
+  const [users, products, variants, orders, payments] = await prisma.$transaction([
+    prisma.user.updateMany({
+      where: { storeId: null },
+      data: { storeId: store.id },
+    }),
+    prisma.product.updateMany({
+      where: { storeId: null },
+      data: { storeId: store.id },
+    }),
+    prisma.productVariant.updateMany({
+      where: { storeId: null },
+      data: { storeId: store.id },
+    }),
+    prisma.order.updateMany({
+      where: { storeId: null },
+      data: { storeId: store.id },
+    }),
+    prisma.payment.updateMany({
+      where: { storeId: null },
+      data: { storeId: store.id },
+    }),
+  ]);
+
+  const [nullUsers, nullProducts, nullVariants, nullOrders, nullPayments] = await Promise.all([
+    prisma.user.count({ where: { storeId: null } }),
+    prisma.product.count({ where: { storeId: null } }),
+    prisma.productVariant.count({ where: { storeId: null } }),
+    prisma.order.count({ where: { storeId: null } }),
+    prisma.payment.count({ where: { storeId: null } }),
+  ]);
+
+  if (nullUsers + nullProducts + nullVariants + nullOrders + nullPayments > 0) {
+    throw new Error("Backfill incomplete: there are still records without storeId.");
+  }
+
+  console.log({
+    defaultStore: store,
+    updated: {
+      users: users.count,
+      products: products.count,
+      variants: variants.count,
+      orders: orders.count,
+      payments: payments.count,
+    },
+  });
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

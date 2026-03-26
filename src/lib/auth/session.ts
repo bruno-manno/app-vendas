@@ -7,6 +7,7 @@ export const AUTH_COOKIE = "appvendas_token";
 
 export type AuthPayload = {
   userId: string;
+  storeId: string;
   role: UserRole;
   email: string;
 };
@@ -49,7 +50,7 @@ export async function getCurrentUser() {
     const payload = verifyAuthToken(token);
     return db.user.findUnique({
       where: { id: payload.userId },
-      select: { id: true, name: true, email: true, role: true },
+      select: { id: true, name: true, email: true, role: true, storeId: true },
     });
   } catch {
     return null;

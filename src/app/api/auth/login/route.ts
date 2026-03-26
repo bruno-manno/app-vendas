@@ -55,10 +55,12 @@ export async function POST(request: Request) {
     if (!user) return fail("Credenciais inválidas", 401);
     const valid = await verifyPassword(body.password, user.passwordHash);
     if (!valid) return fail("Credenciais inválidas", 401);
+    if (!user.storeId) return fail("Store inválida", 401);
 
     try {
       await setAuthCookie({
         userId: user.id,
+        storeId: user.storeId,
         role: user.role,
         email: user.email,
       });

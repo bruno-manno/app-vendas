@@ -47,6 +47,7 @@ function aggregateQuantities(items: CheckoutItem[]): CheckoutItem[] {
 }
 
 export async function createOrderForReseller(
+  storeId: string,
   resellerId: string,
   items: CheckoutItem[],
 ) {
@@ -73,8 +74,8 @@ export async function createOrderForReseller(
 
           for (const item of aggregated) {
             // 1) Load variant (fresh read under SERIALIZABLE)
-            const variant = await tx.productVariant.findUnique({
-              where: { id: item.variantId },
+            const variant = await tx.productVariant.findFirst({
+              where: { id: item.variantId, storeId },
             });
             if (!variant) {
               throw new Error("Variante não encontrada.");
@@ -89,6 +90,7 @@ export async function createOrderForReseller(
             const updateResult = await tx.productVariant.updateMany({
               where: {
                 id: item.variantId,
+                storeId,
                 stockQuantity: { gte: item.quantity },
               },
               data: {
@@ -116,6 +118,7 @@ export async function createOrderForReseller(
           const order = await tx.order.create({
             data: {
               resellerId,
+              storeId,
               status: OrderStatus.PENDING,
               totalAmount: new Prisma.Decimal(totalAmount),
               items: {
@@ -160,10 +163,10 @@ function isRetryableSerializableError(error: unknown) {
   );
 }
 
-export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
+export async function setOrderStatus(storeId: string, orderId: string, newStatus: OrderStatus) {
   return db.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({
-      where: { id: orderId },
+    const order = await tx.order.findFirst({
+      where: { id: orderId, storeId },
       include: { items: true },
     });
 
@@ -183,8 +186,8 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
       }
 
       for (const item of order.items) {
-        await tx.productVariant.update({
-          where: { id: item.variantId },
+        await tx.productVariant.updateMany({
+          where: { id: item.variantId, storeId },
           data: { stockQuantity: { increment: item.quantity } },
         });
         logEvent("stock.updated", {
@@ -195,11 +198,21 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
         });
       }
 
-      const updated = await tx.order.update({
-        where: { id: orderId },
+      const updatedCount = await tx.order.updateMany({
+        where: { id: orderId, storeId },
         data: { status: OrderStatus.CANCELLED },
+      });
+      if (updatedCount.count === 0) {
+        throw new Error("Pedido não encontrado.");
+      }
+
+      const updated = await tx.order.findFirst({
+        where: { id: orderId, storeId },
         include: ADMIN_ORDER_INCLUDE,
       });
+      if (!updated) {
+        throw new Error("Pedido não encontrado.");
+      }
 
       logEvent("order.status_changed", {
         orderId,
@@ -211,11 +224,21 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
       return updated;
     }
 
-    const updated = await tx.order.update({
-      where: { id: orderId },
+    const updatedCount = await tx.order.updateMany({
+      where: { id: orderId, storeId },
       data: { status: newStatus },
+    });
+    if (updatedCount.count === 0) {
+      throw new Error("Pedido não encontrado.");
+    }
+
+    const updated = await tx.order.findFirst({
+      where: { id: orderId, storeId },
       include: ADMIN_ORDER_INCLUDE,
     });
+    if (!updated) {
+      throw new Error("Pedido não encontrado.");
+    }
 
     logEvent("order.status_changed", {
       orderId,
@@ -228,16 +251,17 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
   });
 }
 
-export async function getResellerOrders(resellerId: string) {
+export async function getResellerOrders(storeId: string, resellerId: string) {
   return db.order.findMany({
-    where: { resellerId },
+    where: { storeId, resellerId },
     include: ORDER_WITH_ITEMS_INCLUDE,
     orderBy: { createdAt: "desc" },
   });
 }
 
-export async function getAdminOrders() {
+export async function getAdminOrders(storeId: string) {
   return db.order.findMany({
+    where: { storeId },
     include: ADMIN_ORDER_INCLUDE,
     orderBy: { createdAt: "desc" },
   });

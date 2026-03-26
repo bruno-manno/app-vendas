@@ -25,11 +25,15 @@ model User {
   email        String    @unique
   passwordHash String
   role         UserRole
+  storeId      String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
+  store    Store?    @relation(fields: [storeId], references: [id])
   orders   Order[]   @relation("ResellerOrders")
   payments Payment[]
+
+  @@index([storeId])
 }
 
 model Product {
@@ -38,15 +42,20 @@ model Product {
   description String?
   imageUrl    String?
   isActive    Boolean          @default(true)
+  storeId     String?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
+  store    Store?           @relation(fields: [storeId], references: [id])
   variants ProductVariant[]
+
+  @@index([storeId])
 }
 
 model ProductVariant {
   id            String      @id @default(cuid())
   productId     String
+  storeId       String?
   size          String
   color         String
   stockQuantity Int
@@ -54,24 +63,29 @@ model ProductVariant {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
+  store      Store?      @relation(fields: [storeId], references: [id])
   product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
   orderItems OrderItem[]
 
   @@unique([productId, size, color])
   @@index([productId])
+  @@index([storeId])
 }
 
 model Order {
   id          String      @id @default(cuid())
   resellerId  String
+  storeId     String?
   status      OrderStatus @default(PENDING)
   totalAmount Decimal     @db.Decimal(10, 2)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
+  store    Store?      @relation(fields: [storeId], references: [id])
   reseller User        @relation("ResellerOrders", fields: [resellerId], references: [id])
   items    OrderItem[]
 
+  @@index([storeId])
   @@index([resellerId, createdAt])
   @@index([createdAt])
 }
@@ -94,12 +108,27 @@ model OrderItem {
 model Payment {
   id         String   @id @default(cuid())
   resellerId String
+  storeId    String?
   amount     Decimal  @db.Decimal(10, 2)
   paidAt     DateTime @default(now())
   note       String?
 
+  store    Store? @relation(fields: [storeId], references: [id])
   reseller User @relation(fields: [resellerId], references: [id])
 
+  @@index([storeId])
   @@index([resellerId, paidAt])
   @@index([paidAt])
+}
+
+model Store {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  users    User[]
+  products Product[]
+  variants ProductVariant[]
+  orders   Order[]
+  payments Payment[]
 }

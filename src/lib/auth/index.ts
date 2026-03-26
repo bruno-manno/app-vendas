@@ -9,3 +9,4 @@ export {
 } from "./session";
 export { hashPassword, verifyPassword } from "./password";
 export { requireAuth, requireRole, requireAdmin, requireReseller } from "./requireRole";
+export { getStoreId } from "./getStoreId";

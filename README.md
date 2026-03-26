@@ -84,6 +84,7 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 
 ## Database models
 
+- `Store` (tenant)
 - `User` (`ADMIN`, `RESELLER`)
 - `Product`
 - `ProductVariant` (size, color, stock, resellerPrice)
@@ -124,6 +125,14 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 - `GET /api/reseller/balance`
 - `GET /api/reseller/payments`
 
+## Multi-tenant architecture
+
+- Tenant boundary is defined by `Store` + `storeId` in `User`, `Product`, `ProductVariant`, `Order`, and `Payment`.
+- Session/JWT now carries `storeId` together with `userId` and `role`.
+- API routes resolve `storeId` from the authenticated user and pass it to services.
+- Services scope database reads/writes with `where: { storeId }` (and composite filters when needed).
+- Existing single-tenant data is migrated to one default store (`Loja padrão`) via backfill.
+
 ### Key pages
 
 | Route | Description |
@@ -142,7 +151,11 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 2. Configure environment: copy `.env.example` to `.env`
    - Set `DATABASE_URL` and `JWT_SECRET`
 3. Generate Prisma client: `npm run prisma:generate`
-4. Create database schema: `npm run prisma:migrate -- --name init`
+4. Run Prisma migrations:
+   - Fresh DB: `npm run prisma:migrate -- --name init`
+   - Existing DB with old schema: apply multi-tenant migration and backfill:
+     - `npm run prisma:migrate -- --name store_phase_a`
+     - `npm run prisma:backfill-default-store`
 5. Seed demo data: `npm run prisma:seed`
 6. Start app: `npm run dev`
 
@@ -150,6 +163,35 @@ Demo users (from seed):
 
 - Admin: `admin@appvendas.com` / `admin123`
 - Reseller: `reseller@appvendas.com` / `reseller123`
+
+## Multi-tenant test guide
+
+1. Ensure PostgreSQL is running (Docker/local) and migrations are applied.
+2. Run `npm run prisma:backfill-default-store` at least once on existing databases.
+3. Start app with `npm run dev`.
+4. Login with seeded admin, create at least one product and variant.
+5. Login with seeded reseller, place an order, then check:
+   - `/reseller/orders`
+   - `/reseller/balance`
+   - `/reseller/payments`
+6. Return to admin and verify:
+   - `/admin/orders`
+   - `/admin/dashboard`
+   - `/admin/balances`
+7. API smoke checks (authenticated cookie required):
+   - `GET /api/products`
+   - `GET /api/admin/orders`
+   - `GET /api/reseller/orders`
+8. Data isolation validation in DB:
+   - Confirm tenantized tables have `storeId` populated.
+   - Confirm service queries include `storeId` filters.
+   - Confirm users only see data from their own store.
+9. Regression checks:
+   - `npm run lint`
+   - `npm run build`
+10. Optional safety test:
+   - Create a second store/user manually in DB.
+   - Confirm cross-store visibility does not occur in product, order, payment, and balance flows.
 
 ## Validation executed
 

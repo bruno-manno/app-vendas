@@ -1,17 +1,18 @@
 import { OrderStatus } from "@prisma/client";
 import { db } from "@/server/db/client";
 
-export async function getResellerBalance(resellerId: string) {
+export async function getResellerBalance(storeId: string, resellerId: string) {
   const [ordersAgg, paymentsAgg] = await Promise.all([
     db.order.aggregate({
       where: {
+        storeId,
         resellerId,
         status: { not: OrderStatus.CANCELLED },
       },
       _sum: { totalAmount: true },
     }),
     db.payment.aggregate({
-      where: { resellerId },
+      where: { storeId, resellerId },
       _sum: { amount: true },
     }),
   ]);
@@ -27,9 +28,9 @@ export async function getResellerBalance(resellerId: string) {
   };
 }
 
-export async function getResellerPaymentHistory(resellerId: string) {
+export async function getResellerPaymentHistory(storeId: string, resellerId: string) {
   return db.payment.findMany({
-    where: { resellerId },
+    where: { storeId, resellerId },
     orderBy: { paidAt: "desc" },
     select: {
       id: true,

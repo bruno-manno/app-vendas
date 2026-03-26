@@ -6,9 +6,10 @@ const RECENT_ORDERS_LIMIT = 8;
 const TOP_PRODUCTS_LIMIT = 5;
 const DUE_RESELLERS_LIMIT = 10;
 
-export async function getAdminDashboardSnapshot() {
+export async function getAdminDashboardSnapshot(storeId: string) {
   const [recentOrders, resellers] = await Promise.all([
     db.order.findMany({
+      where: { storeId },
       take: RECENT_ORDERS_LIMIT,
       orderBy: { createdAt: "desc" },
       include: {
@@ -25,7 +26,7 @@ export async function getAdminDashboardSnapshot() {
       },
     }),
     db.user.findMany({
-      where: { role: UserRole.RESELLER },
+      where: { storeId, role: UserRole.RESELLER },
       select: { id: true, name: true, email: true },
       orderBy: { name: "asc" },
     }),
@@ -33,7 +34,7 @@ export async function getAdminDashboardSnapshot() {
 
   const balances = await Promise.all(
     resellers.map(async (r) => {
-      const b = await getResellerBalance(r.id);
+      const b = await getResellerBalance(storeId, r.id);
       return {
         id: r.id,
         name: r.name,
@@ -52,7 +53,7 @@ export async function getAdminDashboardSnapshot() {
 
   const orderItems = await db.orderItem.findMany({
     where: {
-      order: { status: { not: OrderStatus.CANCELLED } },
+      order: { storeId, status: { not: OrderStatus.CANCELLED } },
     },
     select: {
       quantity: true,

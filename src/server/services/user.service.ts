@@ -1,9 +1,9 @@
 import { UserRole } from "@prisma/client";
 import { db } from "@/server/db/client";
 
-export async function listResellers() {
+export async function listResellers(storeId: string) {
   return db.user.findMany({
-    where: { role: UserRole.RESELLER },
+    where: { storeId, role: UserRole.RESELLER },
     select: { id: true, name: true, email: true },
     orderBy: { createdAt: "asc" },
   });

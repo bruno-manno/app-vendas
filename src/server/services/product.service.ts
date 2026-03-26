@@ -9,6 +9,7 @@ export type CreateVariantInput = {
 };
 
 export async function createProductWithVariants(
+  storeId: string,
   input: {
     name: string;
     description?: string;
@@ -32,11 +33,13 @@ export async function createProductWithVariants(
   return db.$transaction(async (tx) => {
     const product = await tx.product.create({
       data: {
+        storeId,
         name: input.name,
         description: input.description ?? undefined,
         imageUrl: input.imageUrl ?? undefined,
         variants: {
           create: input.variants.map((v) => ({
+            storeId,
             size: v.size,
             color: v.color,
             stockQuantity: v.stockQuantity,
@@ -52,6 +55,7 @@ export async function createProductWithVariants(
 }
 
 export async function updateProductById(
+  storeId: string,
   productId: string,
   input: {
     name?: string;
@@ -60,23 +64,54 @@ export async function updateProductById(
     isActive?: boolean;
   },
 ) {
-  return db.product.update({
-    where: { id: productId },
+  const result = await db.product.updateMany({
+    where: { id: productId, storeId },
     data: input,
   });
+  if (result.count === 0) {
+    throw new Error("Produto não encontrado.");
+  }
+
+  const product = await db.product.findFirst({
+    where: { id: productId, storeId },
+  });
+  if (!product) {
+    throw new Error("Produto não encontrado.");
+  }
+  return product;
 }
 
-export async function updateProductImage(productId: string, imageUrl: string) {
-  return db.product.update({
-    where: { id: productId },
+export async function updateProductImage(storeId: string, productId: string, imageUrl: string) {
+  const result = await db.product.updateMany({
+    where: { id: productId, storeId },
     data: { imageUrl },
   });
+  if (result.count === 0) {
+    throw new Error("Produto não encontrado.");
+  }
+
+  const product = await db.product.findFirst({
+    where: { id: productId, storeId },
+  });
+  if (!product) {
+    throw new Error("Produto não encontrado.");
+  }
+  return product;
 }
 
 export async function upsertProductVariants(
+  storeId: string,
   productId: string,
   variants: CreateVariantInput[],
 ) {
+  const product = await db.product.findFirst({
+    where: { id: productId, storeId },
+    select: { id: true },
+  });
+  if (!product) {
+    throw new Error("Produto não encontrado.");
+  }
+
   return db.$transaction(async (tx) => {
     for (const variant of variants) {
       await tx.productVariant.upsert({
@@ -93,6 +128,7 @@ export async function upsertProductVariants(
         },
         create: {
           productId,
+          storeId,
           size: variant.size,
           color: variant.color,
           stockQuantity: variant.stockQuantity,
@@ -101,19 +137,25 @@ export async function upsertProductVariants(
       });
     }
 
-    return tx.product.findUnique({
-      where: { id: productId },
+    const updatedProduct = await tx.product.findFirst({
+      where: { id: productId, storeId },
       include: { variants: true },
     });
+    if (!updatedProduct) {
+      throw new Error("Produto não encontrado.");
+    }
+    return updatedProduct;
   });
 }
 
 export async function getCatalogProducts(filters: {
+  storeId: string;
   name?: string;
   size?: string;
   color?: string;
 }) {
   const where: Prisma.ProductWhereInput = {
+    storeId: filters.storeId,
     isActive: true,
   };
 

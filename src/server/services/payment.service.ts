@@ -3,6 +3,7 @@ import { logEvent } from "@/lib/logger";
 import { db } from "@/server/db/client";
 
 export type RegisterPaymentInput = {
+  storeId: string;
   resellerId: string;
   amount: number;
   note?: string;
@@ -11,6 +12,7 @@ export type RegisterPaymentInput = {
 export async function registerPayment(input: RegisterPaymentInput) {
   const payment = await db.payment.create({
     data: {
+      storeId: input.storeId,
       resellerId: input.resellerId,
       amount: new Prisma.Decimal(input.amount),
       note: input.note ?? undefined,
