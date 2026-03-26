@@ -1,3 +1,5 @@
+import { unlink } from "fs/promises";
+import path from "path";
 import { db } from "@/server/db/client";
 import { Prisma } from "@prisma/client";
 
@@ -127,20 +129,33 @@ export async function updateProductById(
 }
 
 export async function updateProductImage(storeId: string, productId: string, imageUrl: string) {
-  const result = await db.product.updateMany({
+  const productBeforeUpdate = await db.product.findFirst({
     where: { id: productId, storeId },
-    data: { imageUrl },
+    select: { imageUrl: true },
   });
-  if (result.count === 0) {
+  if (!productBeforeUpdate) {
     throw new Error("Produto não encontrado.");
   }
 
-  const product = await db.product.findFirst({
-    where: { id: productId, storeId },
+  const product = await db.product.update({
+    where: { id: productId },
+    data: { imageUrl },
   });
-  if (!product) {
-    throw new Error("Produto não encontrado.");
+
+  const previousImageUrl = productBeforeUpdate.imageUrl;
+  const shouldDeletePreviousImage =
+    typeof previousImageUrl === "string" &&
+    previousImageUrl !== imageUrl &&
+    previousImageUrl.startsWith(`/uploads/${storeId}/`);
+
+  if (shouldDeletePreviousImage) {
+    const relativeFilePath = previousImageUrl.replace(/^\/+/, "");
+    const absoluteFilePath = path.join(process.cwd(), "public", relativeFilePath);
+    await unlink(absoluteFilePath).catch(() => {
+      // Ignore if file does not exist.
+    });
   }
+
   return product;
 }
 

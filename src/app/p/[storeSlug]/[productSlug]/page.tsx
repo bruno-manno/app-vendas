@@ -21,8 +21,17 @@ function readQueryValue(value?: string | string[]) {
   return "";
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+function buildSelfLink(basePath: string, selectedSize?: string, selectedColor?: string) {
+  const query = new URLSearchParams();
+  if (selectedSize) query.set("size", selectedSize);
+  if (selectedColor) query.set("color", selectedColor);
+  const queryString = query.toString();
+  return queryString ? `${basePath}?${queryString}` : basePath;
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { storeSlug, productSlug } = await params;
+  const query = await searchParams;
   if (!isValidPublicSlug(storeSlug) || !isValidPublicSlug(productSlug)) {
     return {
       title: "Produto não encontrado - App Vendas",
@@ -49,12 +58,31 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
+  const selectedSize = readQueryValue(query.size);
+  const selectedColor = readQueryValue(query.color);
+  const pagePath = buildSelfLink(`/p/${storeSlug}/${productSlug}`, selectedSize, selectedColor);
+  const metadataDescription =
+    product.description ?? `Veja este produto no catálogo da ${product.store.name}.`;
+
   return {
     title: `${product.name} - ${product.store.name}`,
-    description: product.description ?? `Confira ${product.name} no catálogo da ${product.store.name}.`,
+    description: metadataDescription,
+    alternates: {
+      canonical: pagePath,
+    },
     openGraph: {
-      title: product.name,
-      description: product.description ?? `Confira ${product.name} no catálogo da ${product.store.name}.`,
+      title: `${product.name} - ${product.store.name}`,
+      description: metadataDescription,
+      type: "website",
+      locale: "pt_BR",
+      url: pagePath,
+      siteName: "App Vendas",
+      images: product.imageUrl ? [product.imageUrl] : [],
+    },
+    twitter: {
+      card: product.imageUrl ? "summary_large_image" : "summary",
+      title: `${product.name} - ${product.store.name}`,
+      description: metadataDescription,
       images: product.imageUrl ? [product.imageUrl] : [],
     },
   };
@@ -84,22 +112,29 @@ export default async function PublicProductPage({ params, searchParams }: Props)
 
   if (!product) notFound();
 
+  const allSizes = Array.from(new Set(product.variants.map((variant) => variant.size)));
+  const allColors = Array.from(new Set(product.variants.map((variant) => variant.color)));
   const availableVariants = product.variants.filter((variant) => variant.stockQuantity > 0);
   const selectedSize = readQueryValue(query.size);
   const selectedColor = readQueryValue(query.color);
   const selectedVariant =
-    availableVariants.find(
+    product.variants.find(
       (variant) =>
         variant.size.toLowerCase() === selectedSize.toLowerCase() &&
         variant.color.toLowerCase() === selectedColor.toLowerCase(),
     ) ??
-    availableVariants.find((variant) => variant.size.toLowerCase() === selectedSize.toLowerCase()) ??
-    availableVariants.find((variant) => variant.color.toLowerCase() === selectedColor.toLowerCase()) ??
+    product.variants.find((variant) => variant.size.toLowerCase() === selectedSize.toLowerCase()) ??
+    product.variants.find((variant) => variant.color.toLowerCase() === selectedColor.toLowerCase()) ??
     null;
-  const availableSizes = Array.from(new Set(availableVariants.map((variant) => variant.size)));
-  const availableColors = Array.from(new Set(availableVariants.map((variant) => variant.color)));
   const prices = availableVariants.map((variant) => Number(variant.resellerPrice));
   const minPrice = prices.length ? Math.min(...prices) : 0;
+  const stockStatus = selectedVariant
+    ? selectedVariant.stockQuantity > 0
+      ? "Disponível"
+      : "Esgotado"
+    : availableVariants.length > 0
+      ? "Disponível"
+      : "Esgotado";
 
   const whatsappNumber = getWhatsappNumber();
   const variantMessagePart = selectedVariant
@@ -110,9 +145,10 @@ export default async function PublicProductPage({ params, searchParams }: Props)
         ? ` cor ${selectedColor}`
         : "";
   const whatsappMessage = `Olá! Quero comprar o ${product.name}${variantMessagePart}`;
-  const whatsappLink = whatsappNumber
+  const whatsappLink = whatsappNumber && stockStatus === "Disponível"
     ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`
     : "";
+  const productPath = `/p/${product.store.slug}/${product.slug}`;
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
@@ -150,6 +186,51 @@ export default async function PublicProductPage({ params, searchParams }: Props)
             <p className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">R$ {minPrice.toFixed(2)}</p>
           </div>
 
+          <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+            <p className="text-xs uppercase tracking-wide text-zinc-500">Status</p>
+            <p className="mt-1 text-base font-semibold text-zinc-900 dark:text-zinc-100">{stockStatus}</p>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+            <p className="text-xs uppercase tracking-wide text-zinc-500">Selecionar variante</p>
+            <div>
+              <p className="mb-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">Tamanho</p>
+              <div className="flex flex-wrap gap-2">
+                {allSizes.map((size) => (
+                  <Link
+                    key={size}
+                    href={buildSelfLink(productPath, size, selectedColor)}
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      selectedSize.toLowerCase() === size.toLowerCase()
+                        ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
+                        : "border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    {size}
+                  </Link>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">Cor</p>
+              <div className="flex flex-wrap gap-2">
+                {allColors.map((color) => (
+                  <Link
+                    key={color}
+                    href={buildSelfLink(productPath, selectedSize, color)}
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      selectedColor.toLowerCase() === color.toLowerCase()
+                        ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
+                        : "border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                    }`}
+                  >
+                    {color}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
               <p className="text-xs uppercase tracking-wide text-zinc-500">Variantes disponíveis</p>
@@ -160,13 +241,13 @@ export default async function PublicProductPage({ params, searchParams }: Props)
             <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
               <p className="text-xs uppercase tracking-wide text-zinc-500">Tamanhos</p>
               <p className="mt-1 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                {availableSizes.length ? availableSizes.join(", ") : "Indisponível"}
+                {allSizes.length ? allSizes.join(", ") : "Indisponível"}
               </p>
             </div>
             <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
               <p className="text-xs uppercase tracking-wide text-zinc-500">Cores</p>
               <p className="mt-1 text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                {availableColors.length ? availableColors.join(", ") : "Indisponível"}
+                {allColors.length ? allColors.join(", ") : "Indisponível"}
               </p>
             </div>
           </div>
@@ -193,7 +274,7 @@ export default async function PublicProductPage({ params, searchParams }: Props)
                 disabled
                 className="inline-flex w-full items-center justify-center rounded-xl bg-zinc-300 px-4 py-3 text-sm font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
               >
-                WhatsApp indisponível
+                {stockStatus === "Esgotado" ? "Produto esgotado" : "WhatsApp indisponível"}
               </button>
             )}
             <ProductShareButton productName={product.name} />
