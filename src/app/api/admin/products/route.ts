@@ -1,14 +1,14 @@
 import { z } from "zod";
-import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireAdmin } from "@/lib/auth";
+import { fail, ok } from "@/lib/api";
+import { withAdminRoute } from "@/lib/api/withRole";
 import { createProductWithVariants } from "@/server/services/product.service";
+import { parseJsonBody } from "@/server/validation/request";
 import { createProductSchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
-export async function POST(request: Request) {
+export const POST = withAdminRoute(async (request) => {
   try {
-    await requireAdmin();
-    const body = createProductSchema.parse(await request.json());
+    const body = createProductSchema.parse(await parseJsonBody(request));
 
     const product = await createProductWithVariants({
       name: body.name,
@@ -20,9 +20,9 @@ export async function POST(request: Request) {
     return ok(product, 201);
   } catch (error) {
     if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
-    if (error instanceof Error && !["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)) {
+    if (error instanceof Error) {
       return fail(error.message, 400);
     }
-    return mapAuthError(error);
+    return fail("Erro inesperado", 500);
   }
-}
+});

@@ -39,7 +39,10 @@ export default function ResellerCatalogPage() {
   }, [debouncedName, sizeFilter, colorFilter]);
 
   useEffect(() => {
-    void loadProducts();
+    const timer = setTimeout(() => {
+      void loadProducts();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadProducts]);
 
   function addToCart(item: CartItem) {
@@ -82,11 +85,11 @@ export default function ResellerCatalogPage() {
           </p>
         </div>
 
-        <div className="mb-4 grid gap-2 rounded border p-3 md:grid-cols-3">
+        <div className="mb-4 grid gap-2 rounded-xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 md:grid-cols-3">
           <div>
             <label className="block text-xs font-medium text-zinc-700">Nome do produto</label>
             <input
-              className="mt-1 w-full rounded border p-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               value={nameFilter}
               onChange={(e) => setNameFilter(e.target.value)}
               placeholder="Buscar por nome"
@@ -95,7 +98,7 @@ export default function ResellerCatalogPage() {
           <div>
             <label className="block text-xs font-medium text-zinc-700">Tamanho</label>
             <input
-              className="mt-1 w-full rounded border p-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               value={sizeFilter}
               onChange={(e) => setSizeFilter(e.target.value)}
               placeholder="Ex.: P, M"
@@ -104,7 +107,7 @@ export default function ResellerCatalogPage() {
           <div>
             <label className="block text-xs font-medium text-zinc-700">Cor</label>
             <input
-              className="mt-1 w-full rounded border p-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               value={colorFilter}
               onChange={(e) => setColorFilter(e.target.value)}
               placeholder="Ex.: Azul"
@@ -112,7 +115,7 @@ export default function ResellerCatalogPage() {
           </div>
         </div>
 
-        {message && <p className="mb-3 text-sm text-emerald-800">{message}</p>}
+        {message && <p className="mb-3 text-sm text-emerald-800 dark:text-emerald-300">{message}</p>}
         <div className="grid gap-3 md:grid-cols-2">
           {products.map((product) => (
             <ProductCard key={product.id} product={product} onAddToCart={addToCart} />

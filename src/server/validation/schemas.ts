@@ -82,11 +82,17 @@ export const paymentCreateSchema = z.object({
   amount: z
     .number({ message: "Valor do pagamento inválido." })
     .positive({ message: "O valor do pagamento deve ser maior que zero." }),
-  note: z.string({ message: "Observação inválida." }).optional(),
+  note: z
+    .string({ message: "Observação inválida." })
+    .trim()
+    .max(300, { message: "A observação pode ter no máximo 300 caracteres." })
+    .optional(),
 });
 
 export const orderStatusPatchSchema = z.object({
-  status: z.nativeEnum(OrderStatus),
+  status: z.nativeEnum(OrderStatus, {
+    message: "Status de pedido inválido.",
+  }),
 });
 
 export const variantStockPatchSchema = z.object({

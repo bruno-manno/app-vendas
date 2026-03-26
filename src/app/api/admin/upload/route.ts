@@ -1,15 +1,13 @@
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
-import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireAdmin } from "@/lib/auth";
+import { fail, ok } from "@/lib/api";
+import { withAdminRoute } from "@/lib/api/withRole";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
-export async function POST(request: Request) {
+export const POST = withAdminRoute(async (request) => {
   try {
-    await requireAdmin();
-
     const formData = await request.formData();
     const file = formData.get("file");
 
@@ -39,6 +37,9 @@ export async function POST(request: Request) {
     const imageUrl = `/uploads/products/${name}`;
     return ok({ imageUrl });
   } catch (error) {
-    return mapAuthError(error);
+    if (error instanceof Error) {
+      return fail(error.message, 400);
+    }
+    return fail("Erro inesperado", 500);
   }
-}
+});

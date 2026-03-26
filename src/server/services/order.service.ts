@@ -12,6 +12,25 @@ type CheckoutItem = {
   quantity: number;
 };
 
+const ORDER_WITH_ITEMS_INCLUDE = {
+  items: {
+    include: {
+      variant: {
+        include: {
+          product: true,
+        },
+      },
+    },
+  },
+} as const;
+
+const ADMIN_ORDER_INCLUDE = {
+  ...ORDER_WITH_ITEMS_INCLUDE,
+  reseller: {
+    select: { id: true, name: true, email: true },
+  },
+} as const;
+
 /** Merge duplicate variant lines in the cart (same variantId). */
 function aggregateQuantities(items: CheckoutItem[]): CheckoutItem[] {
   const map = new Map<string, number>();
@@ -35,7 +54,10 @@ export async function createOrderForReseller(
     throw new Error("O carrinho está vazio.");
   }
 
-  const aggregated = aggregateQuantities(items);
+  // Process variants in stable order to reduce write conflicts across concurrent checkouts.
+  const aggregated = aggregateQuantities(items).sort((a, b) =>
+    a.variantId.localeCompare(b.variantId),
+  );
 
   for (let attempt = 1; attempt <= MAX_CREATE_ORDER_RETRIES; attempt += 1) {
     try {
@@ -105,17 +127,7 @@ export async function createOrderForReseller(
                 })),
               },
             },
-            include: {
-              items: {
-                include: {
-                  variant: {
-                    include: {
-                      product: true,
-                    },
-                  },
-                },
-              },
-            },
+            include: ORDER_WITH_ITEMS_INCLUDE,
           });
 
           logEvent("order.created", {
@@ -186,18 +198,7 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
       const updated = await tx.order.update({
         where: { id: orderId },
         data: { status: OrderStatus.CANCELLED },
-        include: {
-          reseller: {
-            select: { id: true, name: true, email: true },
-          },
-          items: {
-            include: {
-              variant: {
-                include: { product: true },
-              },
-            },
-          },
-        },
+        include: ADMIN_ORDER_INCLUDE,
       });
 
       logEvent("order.status_changed", {
@@ -213,18 +214,7 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
     const updated = await tx.order.update({
       where: { id: orderId },
       data: { status: newStatus },
-      include: {
-        reseller: {
-          select: { id: true, name: true, email: true },
-        },
-        items: {
-          include: {
-            variant: {
-              include: { product: true },
-            },
-          },
-        },
-      },
+      include: ADMIN_ORDER_INCLUDE,
     });
 
     logEvent("order.status_changed", {
@@ -235,5 +225,20 @@ export async function setOrderStatus(orderId: string, newStatus: OrderStatus) {
     });
 
     return updated;
+  });
+}
+
+export async function getResellerOrders(resellerId: string) {
+  return db.order.findMany({
+    where: { resellerId },
+    include: ORDER_WITH_ITEMS_INCLUDE,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function getAdminOrders() {
+  return db.order.findMany({
+    include: ADMIN_ORDER_INCLUDE,
+    orderBy: { createdAt: "desc" },
   });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ProductVariant } from "@/lib/types";
 
 type Props = {
@@ -20,11 +20,6 @@ export function VariantSelector({ variants, onSelect }: Props) {
   const maxQty = selectedVariant?.stockQuantity ?? 0;
   const outOfStock = variants.length > 0 && variants.every((v) => v.stockQuantity <= 0);
 
-  useEffect(() => {
-    if (!selectedVariant) return;
-    setQuantity((q) => Math.min(Math.max(1, q), Math.max(1, selectedVariant.stockQuantity)));
-  }, [selectedVariant]);
-
   return (
     <div className="space-y-3">
       <div>
@@ -34,7 +29,10 @@ export function VariantSelector({ variants, onSelect }: Props) {
         <select
           className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
           value={selectedVariantId}
-          onChange={(event) => setSelectedVariantId(event.target.value)}
+          onChange={(event) => {
+            setSelectedVariantId(event.target.value);
+            setQuantity(1);
+          }}
           disabled={outOfStock}
         >
           <option value="">

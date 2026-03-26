@@ -45,19 +45,19 @@ export function ProductCard({ product, onAddToCart }: Props) {
         )}
         <dl className="mt-3 space-y-1 text-sm text-zinc-700 dark:text-zinc-300">
           <div className="flex justify-between gap-2">
-            <dt className="text-zinc-500 dark:text-zinc-400">Variantes disponíveis</dt>
+            <dt className="text-zinc-500 dark:text-zinc-400">Variantes Disponíveis</dt>
             <dd className="font-medium text-zinc-900 dark:text-zinc-100">
               {product.variants.length}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-zinc-500 dark:text-zinc-400">Estoque disponível</dt>
+            <dt className="text-zinc-500 dark:text-zinc-400">Estoque Disponível</dt>
             <dd className="font-medium text-zinc-900 dark:text-zinc-100">
               {totalStock} unidade(s)
             </dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-zinc-500 dark:text-zinc-400">Preço revendedora</dt>
+            <dt className="text-zinc-500 dark:text-zinc-400">Preço Revendedora</dt>
             <dd className="font-medium text-zinc-900 dark:text-zinc-100">
               a partir de R$ {minPrice.toFixed(2)}
             </dd>

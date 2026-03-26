@@ -1,52 +1,21 @@
 import { z } from "zod";
-import { db } from "@/server/db/client";
-import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireAdmin } from "@/lib/auth";
+import { fail, ok } from "@/lib/api";
+import { withAdminRoute } from "@/lib/api/withRole";
+import { upsertProductVariants } from "@/server/services/product.service";
+import { parseJsonBody } from "@/server/validation/request";
 import { variantsUpsertSchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
-export async function POST(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export const POST = withAdminRoute(async (request, context) => {
   try {
-    await requireAdmin();
-    const { variants } = variantsUpsertSchema.parse(await request.json());
+    const { variants } = variantsUpsertSchema.parse(await parseJsonBody(request));
     const { id } = await context.params;
 
-    await db.$transaction(async (tx) => {
-      for (const variant of variants) {
-        await tx.productVariant.upsert({
-          where: {
-            productId_size_color: {
-              productId: id,
-              size: variant.size,
-              color: variant.color,
-            },
-          },
-          update: {
-            stockQuantity: variant.stockQuantity,
-            resellerPrice: variant.resellerPrice,
-          },
-          create: {
-            productId: id,
-            size: variant.size,
-            color: variant.color,
-            stockQuantity: variant.stockQuantity,
-            resellerPrice: variant.resellerPrice,
-          },
-        });
-      }
-    });
-
-    const updated = await db.product.findUnique({
-      where: { id },
-      include: { variants: true },
-    });
+    const updated = await upsertProductVariants(id, variants);
 
     return ok(updated);
   } catch (error) {
     if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
-    return mapAuthError(error);
+    return fail("Não foi possível atualizar as variantes.", 400);
   }
-}
+});

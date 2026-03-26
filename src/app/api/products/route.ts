@@ -1,7 +1,6 @@
-import { Prisma } from "@prisma/client";
-import { db } from "@/server/db/client";
 import { fail, mapAuthError, ok } from "@/lib/api";
 import { requireAuth } from "@/lib/auth";
+import { getCatalogProducts } from "@/server/services/product.service";
 import { catalogQuerySchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
@@ -22,30 +21,7 @@ export async function GET(request: Request) {
     const size = parsed.data.size.trim();
     const color = parsed.data.color.trim();
 
-    const where: Prisma.ProductWhereInput = {
-      isActive: true,
-    };
-
-    if (name) {
-      where.name = { contains: name, mode: "insensitive" };
-    }
-
-    if (size || color) {
-      where.variants = {
-        some: {
-          ...(size ? { size } : {}),
-          ...(color ? { color } : {}),
-        },
-      };
-    }
-
-    const products = await db.product.findMany({
-      where,
-      include: {
-        variants: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const products = await getCatalogProducts({ name, size, color });
 
     return ok(products);
   } catch (error) {

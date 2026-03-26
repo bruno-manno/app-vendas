@@ -1,13 +1,8 @@
-import { mapAuthError, ok } from "@/lib/api";
-import { requireReseller } from "@/lib/auth";
+import { ok } from "@/lib/api";
+import { withResellerRoute } from "@/lib/api/withRole";
 import { getResellerPaymentHistory } from "@/server/services/balance.service";
 
-export async function GET() {
-  try {
-    const user = await requireReseller();
-    const payments = await getResellerPaymentHistory(user.id);
-    return ok(payments);
-  } catch (error) {
-    return mapAuthError(error);
-  }
-}
+export const GET = withResellerRoute(async (_request, _context, user) => {
+  const payments = await getResellerPaymentHistory(user.id);
+  return ok(payments);
+});

@@ -1,47 +1,26 @@
 import { z } from "zod";
-import { db } from "@/server/db/client";
-import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireReseller } from "@/lib/auth";
-import { createOrderForReseller } from "@/server/services/order.service";
+import { fail, ok } from "@/lib/api";
+import { withResellerRoute } from "@/lib/api/withRole";
+import { createOrderForReseller, getResellerOrders } from "@/server/services/order.service";
+import { parseJsonBody } from "@/server/validation/request";
 import { checkoutSchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
-export async function POST(request: Request) {
+export const POST = withResellerRoute(async (request, _context, user) => {
   try {
-    const user = await requireReseller();
-    const body = checkoutSchema.parse(await request.json());
+    const body = checkoutSchema.parse(await parseJsonBody(request));
     const order = await createOrderForReseller(user.id, body.items);
     return ok(order, 201);
   } catch (error) {
     if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
-    if (error instanceof Error && !["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)) {
+    if (error instanceof Error) {
       return fail(error.message, 400);
     }
-    return mapAuthError(error);
+    return fail("Erro inesperado", 500);
   }
-}
+});
 
-export async function GET() {
-  try {
-    const user = await requireReseller();
-    const orders = await db.order.findMany({
-      where: { resellerId: user.id },
-      include: {
-        items: {
-          include: {
-            variant: {
-              include: {
-                product: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    return ok(orders);
-  } catch (error) {
-    return mapAuthError(error);
-  }
-}
+export const GET = withResellerRoute(async (_request, _context, user) => {
+  const orders = await getResellerOrders(user.id);
+  return ok(orders);
+});

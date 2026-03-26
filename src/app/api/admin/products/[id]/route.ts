@@ -1,27 +1,21 @@
 import { z } from "zod";
-import { db } from "@/server/db/client";
-import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireAdmin } from "@/lib/auth";
+import { fail, ok } from "@/lib/api";
+import { withAdminRoute } from "@/lib/api/withRole";
+import { updateProductById } from "@/server/services/product.service";
+import { parseJsonBody } from "@/server/validation/request";
 import { updateProductSchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export const PATCH = withAdminRoute(async (request, context) => {
   try {
-    await requireAdmin();
-    const body = updateProductSchema.parse(await request.json());
+    const body = updateProductSchema.parse(await parseJsonBody(request));
     const { id } = await context.params;
 
-    const product = await db.product.update({
-      where: { id },
-      data: body,
-    });
+    const product = await updateProductById(id, body);
 
     return ok(product);
   } catch (error) {
     if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
-    return mapAuthError(error);
+    return fail("Não foi possível atualizar o produto.", 400);
   }
-}
+});

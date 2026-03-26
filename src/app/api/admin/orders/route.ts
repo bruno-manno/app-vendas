@@ -1,30 +1,8 @@
-import { db } from "@/server/db/client";
-import { mapAuthError, ok } from "@/lib/api";
-import { requireAdmin } from "@/lib/auth";
+import { ok } from "@/lib/api";
+import { withAdminRoute } from "@/lib/api/withRole";
+import { getAdminOrders } from "@/server/services/order.service";
 
-export async function GET() {
-  try {
-    await requireAdmin();
-    const orders = await db.order.findMany({
-      include: {
-        reseller: {
-          select: { id: true, name: true, email: true },
-        },
-        items: {
-          include: {
-            variant: {
-              include: {
-                product: true,
-              },
-            },
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    return ok(orders);
-  } catch (error) {
-    return mapAuthError(error);
-  }
-}
+export const GET = withAdminRoute(async () => {
+  const orders = await getAdminOrders();
+  return ok(orders);
+});

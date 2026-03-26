@@ -1,14 +1,14 @@
 import { z } from "zod";
-import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireAdmin } from "@/lib/auth";
+import { fail, ok } from "@/lib/api";
+import { withAdminRoute } from "@/lib/api/withRole";
 import { registerPayment } from "@/server/services/payment.service";
+import { parseJsonBody } from "@/server/validation/request";
 import { paymentCreateSchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
-export async function POST(request: Request) {
+export const POST = withAdminRoute(async (request) => {
   try {
-    await requireAdmin();
-    const body = paymentCreateSchema.parse(await request.json());
+    const body = paymentCreateSchema.parse(await parseJsonBody(request));
 
     const payment = await registerPayment({
       resellerId: body.resellerId,
@@ -21,6 +21,6 @@ export async function POST(request: Request) {
     if (error instanceof z.ZodError) {
       return fail(zodFirstErrorMessage(error), 400);
     }
-    return mapAuthError(error);
+    return fail("Não foi possível registrar o pagamento.", 400);
   }
-}
+});

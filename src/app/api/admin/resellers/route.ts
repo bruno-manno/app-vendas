@@ -1,18 +1,8 @@
-import { UserRole } from "@prisma/client";
-import { db } from "@/server/db/client";
-import { mapAuthError, ok } from "@/lib/api";
-import { requireAdmin } from "@/lib/auth";
+import { ok } from "@/lib/api";
+import { withAdminRoute } from "@/lib/api/withRole";
+import { listResellers } from "@/server/services/user.service";
 
-export async function GET() {
-  try {
-    await requireAdmin();
-    const resellers = await db.user.findMany({
-      where: { role: UserRole.RESELLER },
-      select: { id: true, name: true, email: true },
-      orderBy: { createdAt: "asc" },
-    });
-    return ok(resellers);
-  } catch (error) {
-    return mapAuthError(error);
-  }
-}
+export const GET = withAdminRoute(async () => {
+  const resellers = await listResellers();
+  return ok(resellers);
+});

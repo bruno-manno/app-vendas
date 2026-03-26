@@ -1,27 +1,21 @@
 import { z } from "zod";
-import { db } from "@/server/db/client";
-import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireAdmin } from "@/lib/auth";
+import { fail, ok } from "@/lib/api";
+import { withAdminRoute } from "@/lib/api/withRole";
+import { updateProductImage } from "@/server/services/product.service";
+import { parseJsonBody } from "@/server/validation/request";
 import { productImageSchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
-export async function POST(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export const POST = withAdminRoute(async (request, context) => {
   try {
-    await requireAdmin();
-    const { imageUrl } = productImageSchema.parse(await request.json());
+    const { imageUrl } = productImageSchema.parse(await parseJsonBody(request));
     const { id } = await context.params;
 
-    const product = await db.product.update({
-      where: { id },
-      data: { imageUrl },
-    });
+    const product = await updateProductImage(id, imageUrl);
 
     return ok(product);
   } catch (error) {
     if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
-    return mapAuthError(error);
+    return fail("Não foi possível atualizar a imagem.", 400);
   }
-}
+});

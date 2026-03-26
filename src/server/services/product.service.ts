@@ -1,4 +1,5 @@
 import { db } from "@/server/db/client";
+import { Prisma } from "@prisma/client";
 
 export type CreateVariantInput = {
   size: string;
@@ -47,5 +48,91 @@ export async function createProductWithVariants(
     });
 
     return product;
+  });
+}
+
+export async function updateProductById(
+  productId: string,
+  input: {
+    name?: string;
+    description?: string | null;
+    imageUrl?: string | null;
+    isActive?: boolean;
+  },
+) {
+  return db.product.update({
+    where: { id: productId },
+    data: input,
+  });
+}
+
+export async function updateProductImage(productId: string, imageUrl: string) {
+  return db.product.update({
+    where: { id: productId },
+    data: { imageUrl },
+  });
+}
+
+export async function upsertProductVariants(
+  productId: string,
+  variants: CreateVariantInput[],
+) {
+  return db.$transaction(async (tx) => {
+    for (const variant of variants) {
+      await tx.productVariant.upsert({
+        where: {
+          productId_size_color: {
+            productId,
+            size: variant.size,
+            color: variant.color,
+          },
+        },
+        update: {
+          stockQuantity: variant.stockQuantity,
+          resellerPrice: variant.resellerPrice,
+        },
+        create: {
+          productId,
+          size: variant.size,
+          color: variant.color,
+          stockQuantity: variant.stockQuantity,
+          resellerPrice: variant.resellerPrice,
+        },
+      });
+    }
+
+    return tx.product.findUnique({
+      where: { id: productId },
+      include: { variants: true },
+    });
+  });
+}
+
+export async function getCatalogProducts(filters: {
+  name?: string;
+  size?: string;
+  color?: string;
+}) {
+  const where: Prisma.ProductWhereInput = {
+    isActive: true,
+  };
+
+  if (filters.name) {
+    where.name = { contains: filters.name, mode: "insensitive" };
+  }
+
+  if (filters.size || filters.color) {
+    where.variants = {
+      some: {
+        ...(filters.size ? { size: filters.size } : {}),
+        ...(filters.color ? { color: filters.color } : {}),
+      },
+    };
+  }
+
+  return db.product.findMany({
+    where,
+    include: { variants: true },
+    orderBy: { createdAt: "desc" },
   });
 }

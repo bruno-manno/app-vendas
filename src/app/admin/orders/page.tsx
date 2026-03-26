@@ -34,7 +34,10 @@ export default function AdminOrdersPage() {
   }
 
   useEffect(() => {
-    void loadOrders();
+    const timer = setTimeout(() => {
+      void loadOrders();
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   async function updateStatus(orderId: string, status: OrderStatus) {

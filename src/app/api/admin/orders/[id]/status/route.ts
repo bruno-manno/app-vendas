@@ -1,17 +1,14 @@
 import { z } from "zod";
-import { fail, mapAuthError, ok } from "@/lib/api";
-import { requireAdmin } from "@/lib/auth";
+import { fail, ok } from "@/lib/api";
+import { withAdminRoute } from "@/lib/api/withRole";
 import { setOrderStatus } from "@/server/services/order.service";
+import { parseJsonBody } from "@/server/validation/request";
 import { orderStatusPatchSchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export const PATCH = withAdminRoute(async (request, context) => {
   try {
-    await requireAdmin();
-    const { status } = orderStatusPatchSchema.parse(await request.json());
+    const { status } = orderStatusPatchSchema.parse(await parseJsonBody(request));
     const { id } = await context.params;
 
     const order = await setOrderStatus(id, status);
@@ -19,9 +16,9 @@ export async function PATCH(
     return ok(order);
   } catch (error) {
     if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
-    if (error instanceof Error && !["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)) {
+    if (error instanceof Error) {
       return fail(error.message, 400);
     }
-    return mapAuthError(error);
+    return fail("Erro inesperado", 500);
   }
-}
+});
