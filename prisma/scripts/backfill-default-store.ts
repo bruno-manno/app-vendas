@@ -3,13 +3,19 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 const DEFAULT_STORE_NAME = process.env.DEFAULT_STORE_NAME?.trim() || "Loja padrão";
+const DEFAULT_STORE_SLUG =
+  process.env.DEFAULT_STORE_SLUG?.trim() ||
+  DEFAULT_STORE_NAME.toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "") ||
+  "loja-padrao";
 
 async function main() {
   const store = await prisma.store.upsert({
-    where: { name: DEFAULT_STORE_NAME },
-    update: {},
-    create: { name: DEFAULT_STORE_NAME },
-    select: { id: true, name: true },
+    where: { slug: DEFAULT_STORE_SLUG },
+    update: { name: DEFAULT_STORE_NAME },
+    create: { name: DEFAULT_STORE_NAME, slug: DEFAULT_STORE_SLUG },
+    select: { id: true, name: true, slug: true },
   });
 
   const [users, products, variants, orders, payments] = await prisma.$transaction([

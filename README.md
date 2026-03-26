@@ -4,6 +4,7 @@ Proof-of-concept platform for clothing resale operations:
 
 - **Admin:** product/variant inventory, stock adjustments, orders, status updates, payments, reseller balances, dashboard overview
 - **Reseller:** catalog, cart/checkout, order history, balance and payment history, dashboard-style panel
+- **Public catalog:** shareable store/product pages with slug routes, WhatsApp CTA, share button, and Open Graph metadata
 - **Variant-level stock:** `Product → Size → Color → Quantity`
 
 All **user-facing UI copy** is in **Brazilian Portuguese (pt-BR)**. Application code and this README are in **English**.
@@ -60,6 +61,13 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 - `requireReseller()` — `/api/reseller/*`
 - Implemented via `requireAdmin` / `requireReseller` in [`src/lib/auth/requireRole.ts`](src/lib/auth/requireRole.ts) (barrel re-export from [`src/lib/auth/index.ts`](src/lib/auth/index.ts)).
 
+### Public catalog and slugs
+
+- `Store` uses stable `slug` for public URLs (`/catalog/[storeSlug]`).
+- `Product` uses tenant-scoped slug (`@@unique([storeId, slug])`) for public product URLs (`/p/[storeSlug]/[productSlug]`).
+- Public pages show only active products (`isActive = true`).
+- Product creation auto-generates unique slugs inside each store (`dress-floral`, `dress-floral-2`, ...).
+
 ### Balance
 
 - `getResellerBalance` returns:
@@ -73,6 +81,12 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 ### Logging
 
 - `src/lib/logger.ts` exposes `logEvent(event, payload)` — one JSON line per event on stdout (order created, status changed, stock updated, payment registered).
+
+### Security hardening
+
+- Middleware applies defensive headers globally (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`).
+- Public dynamic routes validate slug format early and return `notFound()` for invalid inputs.
+- Public catalog queries use minimal field selection to reduce accidental data exposure.
 
 ## UI (POC)
 
@@ -102,6 +116,11 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 ### Catalog (authenticated)
 
 - `GET /api/products` — query: `name`, `size`, `color` (optional filters)
+
+### Public catalog (no auth)
+
+- `GET /catalog/:storeSlug` — public store catalog page
+- `GET /p/:storeSlug/:productSlug` — public product page with WhatsApp CTA + share button + Open Graph metadata
 
 ### Admin (`ADMIN` only)
 
@@ -144,18 +163,23 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 | `/reseller/catalog` | Catalog + cart |
 | `/reseller/orders` | Order list |
 | `/reseller/balance` | Reseller dashboard (balance + recent orders + payments) |
+| `/catalog/[storeSlug]` | Public store catalog (no login) |
+| `/p/[storeSlug]/[productSlug]` | Public product page (no login) |
 
 ## Local setup
 
 1. Install dependencies: `npm install`
 2. Configure environment: copy `.env.example` to `.env`
    - Set `DATABASE_URL` and `JWT_SECRET`
+   - Optional for public product CTA: `NEXT_PUBLIC_WHATSAPP_NUMBER` (or server-only `WHATSAPP_NUMBER`)
 3. Generate Prisma client: `npm run prisma:generate`
 4. Run Prisma migrations:
    - Fresh DB: `npm run prisma:migrate -- --name init`
    - Existing DB with old schema: apply multi-tenant migration and backfill:
      - `npm run prisma:migrate -- --name store_phase_a`
      - `npm run prisma:backfill-default-store`
+   - Slug/public-catalog migration:
+      - `npm run prisma:migrate -- --name add_store_product_slugs`
 5. Seed demo data: `npm run prisma:seed`
 6. Start app: `npm run dev`
 

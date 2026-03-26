@@ -1,6 +1,34 @@
 import { db } from "@/server/db/client";
 import { Prisma } from "@prisma/client";
 
+function generateSlug(name: string) {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+async function buildUniqueProductSlug(tx: Prisma.TransactionClient, storeId: string, name: string) {
+  const baseSlug = generateSlug(name) || "produto";
+  const existingSlugs = await tx.product.findMany({
+    where: {
+      storeId,
+      slug: { startsWith: baseSlug },
+    },
+    select: { slug: true },
+  });
+  const used = new Set(existingSlugs.map((item) => item.slug));
+
+  if (!used.has(baseSlug)) return baseSlug;
+
+  let suffix = 2;
+  while (used.has(`${baseSlug}-${suffix}`)) {
+    suffix += 1;
+  }
+  return `${baseSlug}-${suffix}`;
+}
+
 export type CreateVariantInput = {
   size: string;
   color: string;
@@ -31,10 +59,13 @@ export async function createProductWithVariants(
   }
 
   return db.$transaction(async (tx) => {
+    const slug = await buildUniqueProductSlug(tx, storeId, input.name);
+
     const product = await tx.product.create({
       data: {
         storeId,
         name: input.name,
+        slug,
         description: input.description ?? undefined,
         imageUrl: input.imageUrl ?? undefined,
         variants: {

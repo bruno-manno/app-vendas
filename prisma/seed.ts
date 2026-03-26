@@ -3,11 +3,22 @@ import { PrismaClient, UserRole } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
+function generateSlug(name: string) {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
 async function main() {
+  const defaultStoreName = "Loja padrão";
+  const defaultStoreSlug = generateSlug(defaultStoreName);
+
   const defaultStore = await prisma.store.upsert({
-    where: { name: "Loja padrão" },
-    update: {},
-    create: { name: "Loja padrão" },
+    where: { slug: defaultStoreSlug },
+    update: { name: defaultStoreName },
+    create: { name: defaultStoreName, slug: defaultStoreSlug },
   });
 
   const adminPassword = await bcrypt.hash("admin123", 10);
@@ -41,6 +52,7 @@ async function main() {
     data: {
       storeId: defaultStore.id,
       name: "Dress Floral",
+      slug: generateSlug("Dress Floral"),
       description: "Floral dress with lightweight fabric.",
       imageUrl: null,
       variants: {

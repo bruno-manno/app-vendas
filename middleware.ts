@@ -21,11 +21,23 @@ function verifyToken(token: string) {
 }
 
 function unauthorized() {
-  return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  const response = NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  applySecurityHeaders(response);
+  return response;
 }
 
 function forbidden() {
-  return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
+  const response = NextResponse.json({ error: "Acesso negado" }, { status: 403 });
+  applySecurityHeaders(response);
+  return response;
+}
+
+function applySecurityHeaders(response: NextResponse) {
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  response.headers.set("Cross-Origin-Resource-Policy", "same-origin");
 }
 
 function expectedRoleForPath(pathname: string): Role | null {
@@ -36,7 +48,11 @@ function expectedRoleForPath(pathname: string): Role | null {
 
 export function middleware(request: NextRequest) {
   const expectedRole = expectedRoleForPath(request.nextUrl.pathname);
-  if (!expectedRole) return NextResponse.next();
+  if (!expectedRole) {
+    const response = NextResponse.next();
+    applySecurityHeaders(response);
+    return response;
+  }
 
   const token = request.cookies.get(AUTH_COOKIE)?.value;
   if (!token) return unauthorized();
@@ -45,7 +61,9 @@ export function middleware(request: NextRequest) {
   if (!payload?.role) return unauthorized();
 
   if (payload.role !== expectedRole) return forbidden();
-  return NextResponse.next();
+  const response = NextResponse.next();
+  applySecurityHeaders(response);
+  return response;
 }
 
 export const config = {

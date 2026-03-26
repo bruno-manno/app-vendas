@@ -39,17 +39,19 @@ model User {
 model Product {
   id          String           @id @default(cuid())
   name        String
+  slug        String
   description String?
   imageUrl    String?
   isActive    Boolean          @default(true)
-  storeId     String?
+  storeId     String
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  store    Store?           @relation(fields: [storeId], references: [id])
+  store    Store            @relation(fields: [storeId], references: [id])
   variants ProductVariant[]
 
   @@index([storeId])
+  @@unique([storeId, slug])
 }
 
 model ProductVariant {
@@ -123,7 +125,8 @@ model Payment {
 
 model Store {
   id        String   @id @default(cuid())
-  name      String   @unique
+  name      String
+  slug      String   @unique
   createdAt DateTime @default(now())
 
   users    User[]
