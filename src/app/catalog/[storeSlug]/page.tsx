@@ -38,10 +38,10 @@ export default async function PublicCatalogPage({ params }: Props) {
   });
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{store.name}</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Catálogo público de produtos</p>
+    <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <header className="mb-6 sm:mb-8">
+        <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-50 sm:text-4xl">{store.name}</h1>
+        <p className="mt-2 text-base text-zinc-600 dark:text-zinc-400">Catálogo público de produtos</p>
       </header>
 
       {products.length === 0 ? (
@@ -49,7 +49,7 @@ export default async function PublicCatalogPage({ params }: Props) {
           Nenhum produto ativo disponível no momento.
         </div>
       ) : (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((product) => {
             const prices = product.variants.map((variant) => Number(variant.resellerPrice));
             const minPrice = prices.length ? Math.min(...prices) : 0;
@@ -57,9 +57,9 @@ export default async function PublicCatalogPage({ params }: Props) {
             return (
               <article
                 key={product.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
+                className="flex h-full flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
               >
-                <div className="relative aspect-[4/3] w-full bg-zinc-100 dark:bg-zinc-900">
+                <div className="relative aspect-[3/2] w-full bg-zinc-100 dark:bg-zinc-900 sm:aspect-[4/3]">
                   {product.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
@@ -67,17 +67,17 @@ export default async function PublicCatalogPage({ params }: Props) {
                     <div className="flex h-full items-center justify-center text-sm text-zinc-500">Sem imagem</div>
                   )}
                 </div>
-                <div className="flex flex-1 flex-col gap-2 p-4">
-                  <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">{product.name}</h2>
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                <div className="flex flex-1 flex-col gap-3 p-5">
+                  <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{product.name}</h2>
+                  <p className="text-base text-zinc-600 dark:text-zinc-400">
                     Preço revendedora: R$ {minPrice.toFixed(2)}
                   </p>
-                  <div className="mt-auto pt-2">
+                  <div className="mt-auto pt-1">
                     <Link
                       href={`/p/${store.slug}/${product.slug}`}
-                      className="inline-flex w-full items-center justify-center rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+                      className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-zinc-900 px-4 py-3.5 text-base font-semibold text-white transition hover:bg-zinc-700 active:scale-[0.99] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
                     >
-                      Ver produto
+                      Ver Produto
                     </Link>
                   </div>
                 </div>

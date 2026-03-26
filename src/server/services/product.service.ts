@@ -18,15 +18,29 @@ async function buildUniqueProductSlug(tx: Prisma.TransactionClient, storeId: str
     },
     select: { slug: true },
   });
-  const used = new Set(existingSlugs.map((item) => item.slug));
+  const slugPattern = new RegExp(`^${baseSlug}(?:-(\\d+))?$`);
+  let maxSuffix = 1;
 
-  if (!used.has(baseSlug)) return baseSlug;
+  for (const item of existingSlugs) {
+    const match = item.slug.match(slugPattern);
+    if (!match) continue;
 
-  let suffix = 2;
-  while (used.has(`${baseSlug}-${suffix}`)) {
-    suffix += 1;
+    if (!match[1]) {
+      maxSuffix = Math.max(maxSuffix, 1);
+      continue;
+    }
+
+    const parsedSuffix = Number.parseInt(match[1], 10);
+    if (Number.isInteger(parsedSuffix) && parsedSuffix >= 2) {
+      maxSuffix = Math.max(maxSuffix, parsedSuffix);
+    }
   }
-  return `${baseSlug}-${suffix}`;
+
+  if (maxSuffix === 1 && !existingSlugs.some((item) => item.slug === baseSlug)) {
+    return baseSlug;
+  }
+
+  return `${baseSlug}-${maxSuffix + 1}`;
 }
 
 export type CreateVariantInput = {

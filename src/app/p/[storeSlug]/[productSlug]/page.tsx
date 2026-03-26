@@ -7,11 +7,18 @@ import { db } from "@/server/db/client";
 
 type Props = {
   params: Promise<{ storeSlug: string; productSlug: string }>;
+  searchParams: Promise<{ size?: string | string[]; color?: string | string[] }>;
 };
 
 function getWhatsappNumber() {
   const raw = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? process.env.WHATSAPP_NUMBER ?? "";
   return raw.replace(/\D/g, "");
+}
+
+function readQueryValue(value?: string | string[]) {
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) return value[0]?.trim() ?? "";
+  return "";
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -53,8 +60,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function PublicProductPage({ params }: Props) {
+export default async function PublicProductPage({ params, searchParams }: Props) {
   const { storeSlug, productSlug } = await params;
+  const query = await searchParams;
   if (!isValidPublicSlug(storeSlug) || !isValidPublicSlug(productSlug)) notFound();
 
   const product = await db.product.findFirst({
@@ -77,13 +85,31 @@ export default async function PublicProductPage({ params }: Props) {
   if (!product) notFound();
 
   const availableVariants = product.variants.filter((variant) => variant.stockQuantity > 0);
+  const selectedSize = readQueryValue(query.size);
+  const selectedColor = readQueryValue(query.color);
+  const selectedVariant =
+    availableVariants.find(
+      (variant) =>
+        variant.size.toLowerCase() === selectedSize.toLowerCase() &&
+        variant.color.toLowerCase() === selectedColor.toLowerCase(),
+    ) ??
+    availableVariants.find((variant) => variant.size.toLowerCase() === selectedSize.toLowerCase()) ??
+    availableVariants.find((variant) => variant.color.toLowerCase() === selectedColor.toLowerCase()) ??
+    null;
   const availableSizes = Array.from(new Set(availableVariants.map((variant) => variant.size)));
   const availableColors = Array.from(new Set(availableVariants.map((variant) => variant.color)));
   const prices = availableVariants.map((variant) => Number(variant.resellerPrice));
   const minPrice = prices.length ? Math.min(...prices) : 0;
 
   const whatsappNumber = getWhatsappNumber();
-  const whatsappMessage = `Olá! Quero comprar o ${product.name}`;
+  const variantMessagePart = selectedVariant
+    ? ` tamanho ${selectedVariant.size} cor ${selectedVariant.color}`
+    : selectedSize
+      ? ` tamanho ${selectedSize}`
+      : selectedColor
+        ? ` cor ${selectedColor}`
+        : "";
+  const whatsappMessage = `Olá! Quero comprar o ${product.name}${variantMessagePart}`;
   const whatsappLink = whatsappNumber
     ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`
     : "";
@@ -144,6 +170,12 @@ export default async function PublicProductPage({ params }: Props) {
               </p>
             </div>
           </div>
+
+          {selectedVariant ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100">
+              Variante selecionada: {selectedVariant.size} / {selectedVariant.color}
+            </div>
+          ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2">
             {whatsappLink ? (
