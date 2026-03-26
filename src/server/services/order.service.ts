@@ -5,6 +5,7 @@ import { db } from "@/server/db/client";
 const CANCELLABLE_STATUSES: OrderStatus[] = [OrderStatus.PENDING, OrderStatus.PREPARING];
 
 const STOCK_INSUFFICIENT_MSG = "Estoque insuficiente para este produto.";
+const MAX_CREATE_ORDER_RETRIES = 3;
 
 type CheckoutItem = {
   variantId: string;
@@ -36,97 +37,114 @@ export async function createOrderForReseller(
 
   const aggregated = aggregateQuantities(items);
 
-  return db.$transaction(
-    async (tx) => {
-      const resolvedItems: Array<{
-        variantId: string;
-        quantity: number;
-        unitPrice: number;
-        lineTotal: number;
-      }> = [];
-      let totalAmount = 0;
+  for (let attempt = 1; attempt <= MAX_CREATE_ORDER_RETRIES; attempt += 1) {
+    try {
+      return await db.$transaction(
+        async (tx) => {
+          const resolvedItems: Array<{
+            variantId: string;
+            quantity: number;
+            unitPrice: number;
+            lineTotal: number;
+          }> = [];
+          let totalAmount = 0;
 
-      for (const item of aggregated) {
-        // 1) Load variant (fresh read under SERIALIZABLE)
-        const variant = await tx.productVariant.findUnique({
-          where: { id: item.variantId },
-        });
-        if (!variant) {
-          throw new Error("Variante não encontrada.");
-        }
+          for (const item of aggregated) {
+            // 1) Load variant (fresh read under SERIALIZABLE)
+            const variant = await tx.productVariant.findUnique({
+              where: { id: item.variantId },
+            });
+            if (!variant) {
+              throw new Error("Variante não encontrada.");
+            }
 
-        // 2) Check stock before mutating
-        if (variant.stockQuantity < item.quantity) {
-          throw new Error(STOCK_INSUFFICIENT_MSG);
-        }
+            // 2) Check stock before mutating
+            if (variant.stockQuantity < item.quantity) {
+              throw new Error(STOCK_INSUFFICIENT_MSG);
+            }
 
-        // 3) Decrease stock atomically (never negative)
-        const updateResult = await tx.productVariant.updateMany({
-          where: {
-            id: item.variantId,
-            stockQuantity: { gte: item.quantity },
-          },
-          data: {
-            stockQuantity: { decrement: item.quantity },
-          },
-        });
+            // 3) Decrease stock atomically (never negative)
+            const updateResult = await tx.productVariant.updateMany({
+              where: {
+                id: item.variantId,
+                stockQuantity: { gte: item.quantity },
+              },
+              data: {
+                stockQuantity: { decrement: item.quantity },
+              },
+            });
 
-        if (updateResult.count === 0) {
-          throw new Error(STOCK_INSUFFICIENT_MSG);
-        }
+            if (updateResult.count === 0) {
+              throw new Error(STOCK_INSUFFICIENT_MSG);
+            }
 
-        const unitPrice = Number(variant.resellerPrice);
-        const lineTotal = unitPrice * item.quantity;
-        totalAmount += lineTotal;
+            const unitPrice = Number(variant.resellerPrice);
+            const lineTotal = unitPrice * item.quantity;
+            totalAmount += lineTotal;
 
-        resolvedItems.push({
-          variantId: variant.id,
-          quantity: item.quantity,
-          unitPrice,
-          lineTotal,
-        });
-      }
+            resolvedItems.push({
+              variantId: variant.id,
+              quantity: item.quantity,
+              unitPrice,
+              lineTotal,
+            });
+          }
 
-      // 4) Create order and order items (nested create)
-      const order = await tx.order.create({
-        data: {
-          resellerId,
-          status: OrderStatus.PENDING,
-          totalAmount: new Prisma.Decimal(totalAmount),
-          items: {
-            create: resolvedItems.map((row) => ({
-              variantId: row.variantId,
-              quantity: row.quantity,
-              unitPrice: new Prisma.Decimal(row.unitPrice),
-              lineTotal: new Prisma.Decimal(row.lineTotal),
-            })),
-          },
-        },
-        include: {
-          items: {
+          // 4) Create order and order items (nested create)
+          const order = await tx.order.create({
+            data: {
+              resellerId,
+              status: OrderStatus.PENDING,
+              totalAmount: new Prisma.Decimal(totalAmount),
+              items: {
+                create: resolvedItems.map((row) => ({
+                  variantId: row.variantId,
+                  quantity: row.quantity,
+                  unitPrice: new Prisma.Decimal(row.unitPrice),
+                  lineTotal: new Prisma.Decimal(row.lineTotal),
+                })),
+              },
+            },
             include: {
-              variant: {
+              items: {
                 include: {
-                  product: true,
+                  variant: {
+                    include: {
+                      product: true,
+                    },
+                  },
                 },
               },
             },
-          },
+          });
+
+          logEvent("order.created", {
+            orderId: order.id,
+            resellerId,
+            itemCount: resolvedItems.length,
+            totalAmount,
+          });
+
+          return order;
         },
-      });
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        },
+      );
+    } catch (error) {
+      if (attempt === MAX_CREATE_ORDER_RETRIES || !isRetryableSerializableError(error)) {
+        throw error;
+      }
+    }
+  }
 
-      logEvent("order.created", {
-        orderId: order.id,
-        resellerId,
-        itemCount: resolvedItems.length,
-        totalAmount,
-      });
+  throw new Error("Não foi possível finalizar o pedido. Tente novamente.");
+}
 
-      return order;
-    },
-    {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    },
+function isRetryableSerializableError(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2034"
   );
 }
 
