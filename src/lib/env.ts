@@ -2,10 +2,7 @@ import { z } from "zod";
 
 const envSchema = z.object({
   DATABASE_URL: z.string().trim().min(1, { message: "DATABASE_URL is not set." }),
-  JWT_SECRET: z
-    .string()
-    .trim()
-    .min(32, { message: "JWT_SECRET must contain at least 32 characters." }),
+  JWT_SECRET: z.string().trim().min(1, { message: "JWT_SECRET is not set." }),
   JWT_ISSUER: z.string().trim().min(1).default("app-vendas"),
   JWT_AUDIENCE: z.string().trim().min(1).default("app-vendas-users"),
   NEXT_PUBLIC_WHATSAPP_NUMBER: z.string().optional(),
@@ -13,6 +10,7 @@ const envSchema = z.object({
 });
 
 let parsedEnv: z.infer<typeof envSchema> | null = null;
+let warnedWeakJwtSecret = false;
 
 function getEnv() {
   if (parsedEnv) return parsedEnv;
@@ -20,6 +18,15 @@ function getEnv() {
   if (!result.success) {
     const message = result.error.issues[0]?.message ?? "Invalid environment configuration.";
     throw new Error(message);
+  }
+  if (result.data.JWT_SECRET.length < 32) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("JWT_SECRET must contain at least 32 characters in production.");
+    }
+    if (!warnedWeakJwtSecret) {
+      warnedWeakJwtSecret = true;
+      console.warn("[env] JWT_SECRET shorter than 32 characters. Use a stronger secret in production.");
+    }
   }
   parsedEnv = result.data;
   return parsedEnv;
