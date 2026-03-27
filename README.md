@@ -16,6 +16,7 @@ All **user-facing UI copy** is in **Brazilian Portuguese (pt-BR)**. Application 
 - JWT cookie authentication (`httpOnly`)
 - Tailwind CSS
 - Zod for request validation
+- Vitest for automated tests
 
 ## Project structure
 
@@ -85,8 +86,10 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 ### Security hardening
 
 - Middleware applies defensive headers globally (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`).
+- Middleware also applies CSP and HSTS (in production).
 - Public dynamic routes validate slug format early and return `notFound()` for invalid inputs.
 - Public catalog queries use minimal field selection to reduce accidental data exposure.
+- API mutation routes now enforce same-origin checks and in-memory rate limiting.
 
 ## UI (POC)
 
@@ -116,6 +119,7 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 ### Catalog (authenticated)
 
 - `GET /api/products` — query: `name`, `size`, `color` (optional filters)
+- List endpoints support pagination query params: `page` and `limit`.
 
 ### Public catalog (no auth)
 
@@ -171,6 +175,7 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 1. Install dependencies: `npm install`
 2. Configure environment: copy `.env.example` to `.env`
    - Set `DATABASE_URL` and `JWT_SECRET`
+   - Optional JWT hardening overrides: `JWT_ISSUER`, `JWT_AUDIENCE`
    - Optional for public product CTA: `NEXT_PUBLIC_WHATSAPP_NUMBER` (or server-only `WHATSAPP_NUMBER`)
 3. Generate Prisma client: `npm run prisma:generate`
 4. Run Prisma migrations:
@@ -222,6 +227,7 @@ Demo users (from seed):
 
 - `npm run lint`
 - `npm run typecheck`
+- `npm run test`
 - `npm run build`
 - `npm run check`
 
