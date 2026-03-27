@@ -1,15 +1,50 @@
-/**
- * Minimal structured logging for server-side operations (POC).
- * Logs JSON lines to stdout for grep-friendly inspection.
- */
-export function logEvent(
-  event: string,
-  payload: Record<string, unknown> = {},
-): void {
+type LogLevel = "info" | "warn" | "error";
+
+const SENSITIVE_KEYS = new Set(["password", "passwordHash", "token", "authorization", "cookie", "jwt"]);
+
+function redact(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(redact);
+
+  const input = value as Record<string, unknown>;
+  const output: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(input)) {
+    if (SENSITIVE_KEYS.has(key)) {
+      output[key] = "[redacted]";
+      continue;
+    }
+    output[key] = redact(child);
+  }
+  return output;
+}
+
+function writeLog(level: LogLevel, event: string, payload: Record<string, unknown> = {}) {
+  const safePayload = redact(payload) as Record<string, unknown>;
   const line = JSON.stringify({
     ts: new Date().toISOString(),
+    level,
     event,
-    ...payload,
+    ...safePayload,
   });
-  console.log(line);
+  if (level === "error") {
+    console.error(line);
+  } else {
+    console.log(line);
+  }
+}
+
+export function logEvent(event: string, payload: Record<string, unknown> = {}): void {
+  writeLog("info", event, payload);
+}
+
+export function logWarn(event: string, payload: Record<string, unknown> = {}): void {
+  writeLog("warn", event, payload);
+}
+
+export function logError(event: string, error: unknown, payload: Record<string, unknown> = {}): void {
+  const safeError =
+    error instanceof Error
+      ? { name: error.name, message: error.message }
+      : { message: "unknown_error" };
+  writeLog("error", event, { ...payload, error: safeError });
 }
