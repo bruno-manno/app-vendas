@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { buildWhatsappCheckoutLink, getCart, getCartUpdatedEventName, type CartItem } from "@/lib/cart/cart";
+import { openExternalUrl } from "@/lib/mobile/client";
 
 type Props = {
   whatsappNumber: string;
@@ -36,14 +37,13 @@ export function FloatingCartButton({ whatsappNumber }: Props) {
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
       {hasItems ? (
-        <a
-          href={checkoutLink}
-          target="_blank"
-          rel="noreferrer"
+        <button
+          type="button"
+          onClick={() => void openExternalUrl(checkoutLink)}
           className="pointer-events-auto inline-flex min-h-12 items-center justify-center rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-700 active:scale-[0.98]"
         >
           🛒 {itemCount} {itemCount === 1 ? "item" : "itens"}
-        </a>
+        </button>
       ) : (
         <button
           type="button"
