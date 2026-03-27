@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getJwtSecret } from "@/lib/env";
+import { getJwtAudience, getJwtIssuer, getJwtSecret } from "@/lib/env";
 
 const AUTH_COOKIE = "appvendas_token";
 
@@ -12,7 +12,11 @@ type TokenPayload = {
 
 function verifyToken(token: string) {
   try {
-    return jwt.verify(token, getJwtSecret()) as TokenPayload;
+    return jwt.verify(token, getJwtSecret(), {
+      algorithms: ["HS256"],
+      issuer: getJwtIssuer(),
+      audience: getJwtAudience(),
+    }) as TokenPayload;
   } catch {
     return null;
   }
@@ -36,6 +40,10 @@ function applySecurityHeaders(response: NextResponse) {
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   response.headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  response.headers.set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self';");
+  if (process.env.NODE_ENV === "production") {
+    response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+  }
 }
 
 function expectedRoleForPath(pathname: string): Role | null {

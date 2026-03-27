@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { OrderStatus } from "@prisma/client";
 
+const idSchema = z.string({ message: "ID inválido." }).uuid({ message: "ID inválido." });
+const imageUrlSchema = z
+  .string({ message: "URL da imagem inválida." })
+  .trim()
+  .refine(
+    (value) => value.length === 0 || value.startsWith("/uploads/") || /^https?:\/\//i.test(value),
+    { message: "URL da imagem inválida." },
+  );
+
 export const loginSchema = z.object({
   email: z
     .string({ message: "Informe um e-mail válido." })
@@ -32,7 +41,7 @@ export const createProductSchema = z.object({
     .trim()
     .min(2, { message: "O nome do produto deve ter pelo menos 2 caracteres." }),
   description: z.string({ message: "Descrição inválida." }).optional(),
-  imageUrl: z.string({ message: "URL da imagem inválida." }).optional(),
+  imageUrl: imageUrlSchema.optional(),
   variants: z
     .array(variantRowSchema)
     .min(1, { message: "Adicione pelo menos uma variante." }),
@@ -41,12 +50,12 @@ export const createProductSchema = z.object({
 export const updateProductSchema = z.object({
   name: z.string().min(2, { message: "O nome do produto deve ter pelo menos 2 caracteres." }).optional(),
   description: z.string().nullable().optional(),
-  imageUrl: z.string().nullable().optional(),
+  imageUrl: imageUrlSchema.nullable().optional(),
   isActive: z.boolean().optional(),
 });
 
 export const productImageSchema = z.object({
-  imageUrl: z.string().min(1, { message: "Informe a URL da imagem." }),
+  imageUrl: imageUrlSchema.min(1, { message: "Informe a URL da imagem." }),
 });
 
 export const variantsUpsertSchema = z.object({
@@ -59,10 +68,7 @@ export const checkoutSchema = z.object({
   items: z
     .array(
       z.object({
-        variantId: z
-          .string({ message: "Selecione uma variante válida." })
-          .trim()
-          .min(1, { message: "Selecione uma variante válida." }),
+        variantId: z.string({ message: "Selecione uma variante válida." }).trim().pipe(idSchema),
         quantity: z
           .number({ message: "Quantidade inválida." })
           .int({ message: "Quantidade inválida." })
@@ -75,10 +81,7 @@ export const checkoutSchema = z.object({
 });
 
 export const paymentCreateSchema = z.object({
-  resellerId: z
-    .string({ message: "Selecione uma revendedora." })
-    .trim()
-    .min(1, { message: "Selecione uma revendedora." }),
+  resellerId: z.string({ message: "Selecione uma revendedora." }).trim().pipe(idSchema),
   amount: z
     .number({ message: "Valor do pagamento inválido." })
     .positive({ message: "O valor do pagamento deve ser maior que zero." }),
@@ -110,4 +113,13 @@ export const catalogQuerySchema = z.object({
   name: z.string().max(200, { message: "Filtro de nome muito longo." }),
   size: z.string().max(100, { message: "Filtro de tamanho muito longo." }),
   color: z.string().max(100, { message: "Filtro de cor muito longo." }),
+});
+
+export const idParamSchema = z.object({
+  id: idSchema,
+});
+
+export const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
 });

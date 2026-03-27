@@ -1,5 +1,7 @@
 import { mapAuthError } from "@/lib/api";
 import { requireAdmin, requireReseller } from "@/lib/auth";
+import { fail } from "@/lib/api";
+import { checkRateLimit } from "@/server/http/rate-limit";
 
 type RouteContext = { params: Promise<Record<string, string>> };
 
@@ -14,9 +16,33 @@ type ResellerHandler = (
   user: Awaited<ReturnType<typeof requireReseller>>,
 ) => Promise<Response>;
 
+function isMutationMethod(method: string) {
+  return method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+}
+
+function hasAllowedOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const host = request.headers.get("host");
+  if (!host) return false;
+  try {
+    const originUrl = new URL(origin);
+    return originUrl.host === host;
+  } catch {
+    return false;
+  }
+}
+
 export function withAdminRoute(handler: AdminHandler) {
   return async function adminRoute(request: Request, context: RouteContext) {
     try {
+      if (isMutationMethod(request.method) && !hasAllowedOrigin(request)) {
+        return fail("Origem não permitida.", 403, "FORBIDDEN");
+      }
+      const rate = checkRateLimit(request, { keyPrefix: "admin" });
+      if (!rate.allowed) {
+        return fail("Muitas requisições. Tente novamente em instantes.", 429, "TOO_MANY_REQUESTS");
+      }
       const user = await requireAdmin();
       return await handler(request, context, user);
     } catch (error) {
@@ -28,6 +54,13 @@ export function withAdminRoute(handler: AdminHandler) {
 export function withResellerRoute(handler: ResellerHandler) {
   return async function resellerRoute(request: Request, context: RouteContext) {
     try {
+      if (isMutationMethod(request.method) && !hasAllowedOrigin(request)) {
+        return fail("Origem não permitida.", 403, "FORBIDDEN");
+      }
+      const rate = checkRateLimit(request, { keyPrefix: "reseller" });
+      if (!rate.allowed) {
+        return fail("Muitas requisições. Tente novamente em instantes.", 429, "TOO_MANY_REQUESTS");
+      }
       const user = await requireReseller();
       return await handler(request, context, user);
     } catch (error) {
