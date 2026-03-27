@@ -22,4 +22,9 @@ describe("validation schemas", () => {
     const parsed = paymentCreateSchema.safeParse({ resellerId: "not-uuid", amount: 10 });
     expect(parsed.success).toBe(false);
   });
+
+  it("accepts cuid-like IDs used by Prisma", () => {
+    const parsed = idParamSchema.safeParse({ id: "ckz8h3h2p0001x4abc123defg" });
+    expect(parsed.success).toBe(true);
+  });
 });

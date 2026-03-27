@@ -1,7 +1,17 @@
 import { z } from "zod";
 import { OrderStatus } from "@prisma/client";
 
-const idSchema = z.string({ message: "ID inválido." }).uuid({ message: "ID inválido." });
+function isSupportedId(value: string) {
+  // Project uses Prisma cuid() IDs, but we also accept UUID for compatibility.
+  const cuidLike = /^[a-z][a-z0-9]{8,}$/i.test(value);
+  const uuidLike = z.uuid().safeParse(value).success;
+  return cuidLike || uuidLike;
+}
+
+const idSchema = z
+  .string({ message: "ID inválido." })
+  .trim()
+  .refine((value) => isSupportedId(value), { message: "ID inválido." });
 const imageUrlSchema = z
   .string({ message: "URL da imagem inválida." })
   .trim()
@@ -68,7 +78,7 @@ export const checkoutSchema = z.object({
   items: z
     .array(
       z.object({
-        variantId: z.string({ message: "Selecione uma variante válida." }).trim().pipe(idSchema),
+        variantId: idSchema,
         quantity: z
           .number({ message: "Quantidade inválida." })
           .int({ message: "Quantidade inválida." })
@@ -81,7 +91,7 @@ export const checkoutSchema = z.object({
 });
 
 export const paymentCreateSchema = z.object({
-  resellerId: z.string({ message: "Selecione uma revendedora." }).trim().pipe(idSchema),
+  resellerId: idSchema,
   amount: z
     .number({ message: "Valor do pagamento inválido." })
     .positive({ message: "O valor do pagamento deve ser maior que zero." }),
