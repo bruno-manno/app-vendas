@@ -182,6 +182,7 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
       - `npm run prisma:migrate -- --name add_store_product_slugs`
 5. Seed demo data: `npm run prisma:seed`
 6. Start app: `npm run dev`
+7. Run full checks before merge: `npm run check`
 
 Demo users (from seed):
 
@@ -220,7 +221,9 @@ Demo users (from seed):
 ## Validation executed
 
 - `npm run lint`
+- `npm run typecheck`
 - `npm run build`
+- `npm run check`
 
 ## Deploy (Vercel + Railway)
 

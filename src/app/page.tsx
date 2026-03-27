@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
     <div className="mx-auto w-full max-w-xl p-6">
@@ -7,24 +9,24 @@ export default function Home() {
       </p>
 
       <div className="mt-6 grid gap-3">
-        <a
+        <Link
           className="rounded-xl border border-zinc-200 bg-white p-4 font-medium shadow-sm transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
           href="/login"
         >
           Entrar
-        </a>
-        <a
+        </Link>
+        <Link
           className="rounded-xl border border-zinc-200 bg-white p-4 font-medium shadow-sm transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
           href="/reseller/catalog"
         >
           Área da revendedora — Catálogo
-        </a>
-        <a
+        </Link>
+        <Link
           className="rounded-xl border border-zinc-200 bg-white p-4 font-medium shadow-sm transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900"
           href="/admin/dashboard"
         >
           Área administrativa — Painel
-        </a>
+        </Link>
       </div>
     </div>
   );

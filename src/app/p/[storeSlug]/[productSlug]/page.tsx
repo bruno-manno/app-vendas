@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddToCartButton } from "@/components/public/AddToCartButton";
 import { FloatingCartButton } from "@/components/public/FloatingCartButton";
+import { formatPriceBRL } from "@/lib/format/price";
 import { ProductShareButton } from "@/components/public/ProductShareButton";
+import { getWhatsappNumberEnv } from "@/lib/env";
 import { isValidPublicSlug } from "@/lib/public/slug";
 import { db } from "@/server/db/client";
 import { headers } from "next/headers";
@@ -14,8 +16,7 @@ type Props = {
 };
 
 function getWhatsappNumber() {
-  const raw = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? process.env.WHATSAPP_NUMBER ?? "";
-  return raw.replace(/\D/g, "");
+  return getWhatsappNumberEnv();
 }
 
 function readQueryValue(value?: string | string[]) {
@@ -38,12 +39,6 @@ async function getOriginFromRequestHeaders() {
   const proto = h.get("x-forwarded-proto") ?? "https";
   if (!host) return "";
   return `${proto}://${host}`;
-}
-
-function formatPrice(price: number) {
-  const safePrice = Number.isFinite(price) ? price : 0;
-  // Keep message compact (e.g. "R$79" instead of "R$79.00")
-  return `R$${safePrice.toFixed(2).replace(/\.00$/, "")}`;
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -204,7 +199,7 @@ export default async function PublicProductPage({ params, searchParams }: Props)
     `1x ${product.name}\n` +
     `Tamanho: ${selectedSize}\n` +
     `Cor: ${selectedColor}\n` +
-    `${formatPrice(unitPrice)}\n\n` +
+    `${formatPriceBRL(unitPrice)}\n\n` +
     `${absoluteProductLink}`;
 
   const whatsappLink = whatsappNumber

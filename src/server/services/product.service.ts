@@ -2,17 +2,10 @@ import { unlink } from "fs/promises";
 import path from "path";
 import { db } from "@/server/db/client";
 import { Prisma } from "@prisma/client";
-
-function generateSlug(name: string) {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
+import { slugify } from "@/lib/slug";
 
 async function buildUniqueProductSlug(tx: Prisma.TransactionClient, storeId: string, name: string) {
-  const baseSlug = generateSlug(name) || "produto";
+  const baseSlug = slugify(name, "produto");
   const existingSlugs = await tx.product.findMany({
     where: {
       storeId,
@@ -137,10 +130,19 @@ export async function updateProductImage(storeId: string, productId: string, ima
     throw new Error("Produto não encontrado.");
   }
 
-  const product = await db.product.update({
-    where: { id: productId },
+  const updateResult = await db.product.updateMany({
+    where: { id: productId, storeId },
     data: { imageUrl },
   });
+  if (updateResult.count === 0) {
+    throw new Error("Produto não encontrado.");
+  }
+  const product = await db.product.findFirst({
+    where: { id: productId, storeId },
+  });
+  if (!product) {
+    throw new Error("Produto não encontrado.");
+  }
 
   const previousImageUrl = productBeforeUpdate.imageUrl;
   const shouldDeletePreviousImage =

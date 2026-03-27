@@ -14,14 +14,24 @@ export default function ResellerProfilePage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    void fetch("/api/auth/me").then(async (response) => {
-      if (!response.ok) {
-        setError("Não foi possível carregar o perfil.");
-        return;
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const response = await fetch("/api/auth/me");
+        if (!response.ok) {
+          if (!cancelled) setError("Não foi possível carregar o perfil.");
+          return;
+        }
+        const data = (await response.json()) as CurrentUser;
+        if (!cancelled) setUser(data);
+      } catch {
+        if (!cancelled) setError("Não foi possível carregar o perfil.");
       }
-      const data = (await response.json()) as CurrentUser;
-      setUser(data);
-    });
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function logout() {

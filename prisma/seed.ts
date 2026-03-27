@@ -1,19 +1,12 @@
 import bcrypt from "bcryptjs";
 import { PrismaClient, UserRole } from "@prisma/client";
+import { slugify } from "../src/lib/slug";
 
 const prisma = new PrismaClient();
 
-function generateSlug(name: string) {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
 async function main() {
   const defaultStoreName = "Loja padrão";
-  const defaultStoreSlug = generateSlug(defaultStoreName);
+  const defaultStoreSlug = slugify(defaultStoreName, "loja-padrao");
 
   const defaultStore = await prisma.store.upsert({
     where: { slug: defaultStoreSlug },
@@ -52,7 +45,7 @@ async function main() {
     data: {
       storeId: defaultStore.id,
       name: "Dress Floral",
-      slug: generateSlug("Dress Floral"),
+      slug: slugify("Dress Floral", "produto"),
       description: "Floral dress with lightweight fabric.",
       imageUrl: null,
       variants: {

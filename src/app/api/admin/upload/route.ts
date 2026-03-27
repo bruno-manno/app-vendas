@@ -1,18 +1,15 @@
 import { mkdir, readdir, unlink, writeFile } from "fs/promises";
 import path from "path";
-import { fail, ok } from "@/lib/api";
+import { fail, mapRouteError, ok } from "@/lib/api";
 import { withAdminRoute } from "@/lib/api/withRole";
 import { getStoreId } from "@/lib/auth";
+import { slugify } from "@/lib/slug";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 function normalizeEntityId(value: string) {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/(^-|-$)/g, "");
+  return slugify(value);
 }
 
 export const POST = withAdminRoute(async (request, _context, user) => {
@@ -59,9 +56,8 @@ export const POST = withAdminRoute(async (request, _context, user) => {
     const imageUrl = `/uploads/${storeId}/${name}`;
     return ok({ imageUrl });
   } catch (error) {
-    if (error instanceof Error) {
-      return fail(error.message, 400);
-    }
-    return fail("Erro inesperado", 500);
+    return mapRouteError(error, {
+      fallbackMessage: "Não foi possível enviar a imagem.",
+    });
   }
 });

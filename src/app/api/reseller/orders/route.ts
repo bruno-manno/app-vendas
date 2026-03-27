@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { fail, ok } from "@/lib/api";
+import { mapRouteError, ok } from "@/lib/api";
 import { withResellerRoute } from "@/lib/api/withRole";
 import { getStoreId } from "@/lib/auth";
 import { createOrderForReseller, getResellerOrders } from "@/server/services/order.service";
@@ -14,11 +13,10 @@ export const POST = withResellerRoute(async (request, _context, user) => {
     const order = await createOrderForReseller(storeId, user.id, body.items);
     return ok(order, 201);
   } catch (error) {
-    if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
-    if (error instanceof Error) {
-      return fail(error.message, 400);
-    }
-    return fail("Erro inesperado", 500);
+    return mapRouteError(error, {
+      zodMessage: zodFirstErrorMessage,
+      fallbackMessage: "Não foi possível finalizar o pedido.",
+    });
   }
 });
 

@@ -24,41 +24,65 @@ export default function AdminBalancesPage() {
   const [resellersError, setResellersError] = useState<string | null>(null);
 
   useEffect(() => {
-    void fetch("/api/admin/resellers").then(async (response) => {
-      const data: unknown = await response.json();
-      if (!response.ok || !Array.isArray(data)) {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const response = await fetch("/api/admin/resellers");
+        const data: unknown = await response.json();
+        if (cancelled) return;
+        if (!response.ok || !Array.isArray(data)) {
+          setResellers([]);
+          setResellersError(
+            response.status === 401 || response.status === 403
+              ? "Faça login como administradora para ver os saldos."
+              : "Não foi possível carregar as revendedoras.",
+          );
+          return;
+        }
+        setResellersError(null);
+        setResellers(data);
+        if (data[0]?.id) setSelectedResellerId(data[0].id);
+      } catch {
+        if (cancelled) return;
         setResellers([]);
-        setResellersError(
-          response.status === 401 || response.status === 403
-            ? "Faça login como administradora para ver os saldos."
-            : "Não foi possível carregar as revendedoras.",
-        );
-        return;
+        setResellersError("Não foi possível carregar as revendedoras.");
       }
-      setResellersError(null);
-      setResellers(data);
-      if (data[0]?.id) setSelectedResellerId(data[0].id);
-    });
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
     if (!selectedResellerId) return;
-    void fetch(`/api/admin/resellers/${selectedResellerId}/balance`).then(async (response) => {
-      if (!response.ok) {
-        setBalance(null);
-        return;
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const response = await fetch(`/api/admin/resellers/${selectedResellerId}/balance`);
+        if (!response.ok) {
+          if (!cancelled) setBalance(null);
+          return;
+        }
+        const data = (await response.json()) as Balance;
+        if (cancelled) return;
+        if (
+          typeof data.totalOrders === "number" &&
+          typeof data.totalPayments === "number" &&
+          typeof data.currentBalance === "number"
+        ) {
+          setBalance(data);
+        } else {
+          setBalance(null);
+        }
+      } catch {
+        if (!cancelled) setBalance(null);
       }
-      const data = (await response.json()) as Balance;
-      if (
-        typeof data.totalOrders === "number" &&
-        typeof data.totalPayments === "number" &&
-        typeof data.currentBalance === "number"
-      ) {
-        setBalance(data);
-      } else {
-        setBalance(null);
-      }
-    });
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedResellerId]);
 
   async function registerPayment(event: React.FormEvent<HTMLFormElement>) {

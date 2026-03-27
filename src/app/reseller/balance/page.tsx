@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { OrderStatus } from "@prisma/client";
 import { BalanceSummary } from "@/components/BalanceSummary";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
@@ -42,41 +43,56 @@ export default function ResellerBalancePage() {
   const [orders, setOrders] = useState<ResellerOrder[]>([]);
 
   useEffect(() => {
-    void Promise.all([
-      fetch("/api/reseller/balance"),
-      fetch("/api/reseller/payments"),
-      fetch("/api/reseller/orders"),
-    ]).then(async ([balanceRes, paymentsRes, ordersRes]) => {
-      if (balanceRes.ok) {
-        const balanceData = (await balanceRes.json()) as Balance;
-        if (
-          balanceData &&
-          typeof balanceData.totalOrders === "number" &&
-          typeof balanceData.totalPayments === "number" &&
-          typeof balanceData.currentBalance === "number"
-        ) {
-          setBalance(balanceData);
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const [balanceRes, paymentsRes, ordersRes] = await Promise.all([
+          fetch("/api/reseller/balance"),
+          fetch("/api/reseller/payments"),
+          fetch("/api/reseller/orders"),
+        ]);
+        if (cancelled) return;
+
+        if (balanceRes.ok) {
+          const balanceData = (await balanceRes.json()) as Balance;
+          if (
+            balanceData &&
+            typeof balanceData.totalOrders === "number" &&
+            typeof balanceData.totalPayments === "number" &&
+            typeof balanceData.currentBalance === "number"
+          ) {
+            setBalance(balanceData);
+          } else {
+            setBalance(null);
+          }
         } else {
           setBalance(null);
         }
-      } else {
+
+        if (paymentsRes.ok) {
+          const paymentsData = await paymentsRes.json();
+          setPayments(Array.isArray(paymentsData) ? paymentsData : []);
+        } else {
+          setPayments([]);
+        }
+
+        if (ordersRes.ok) {
+          const ordersData = await ordersRes.json();
+          setOrders(Array.isArray(ordersData) ? ordersData : []);
+        } else {
+          setOrders([]);
+        }
+      } catch {
+        if (cancelled) return;
         setBalance(null);
-      }
-
-      if (paymentsRes.ok) {
-        const paymentsData = await paymentsRes.json();
-        setPayments(Array.isArray(paymentsData) ? paymentsData : []);
-      } else {
         setPayments([]);
-      }
-
-      if (ordersRes.ok) {
-        const ordersData = await ordersRes.json();
-        setOrders(Array.isArray(ordersData) ? ordersData : []);
-      } else {
         setOrders([]);
       }
-    });
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const recentOrders = orders.slice(0, RECENT_LIMIT);
@@ -87,12 +103,12 @@ export default function ResellerBalancePage() {
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
           Painel da revendedora
         </h1>
-        <a
+        <Link
           className="text-sm font-medium text-zinc-700 underline underline-offset-2 dark:text-zinc-300"
           href="/reseller/catalog"
         >
           Catálogo
-        </a>
+        </Link>
       </div>
 
       {balance ? (

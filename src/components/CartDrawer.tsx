@@ -1,9 +1,9 @@
 "use client";
 
-import type { CartItem } from "@/lib/types";
+import type { ResellerCartItem } from "@/lib/types";
 
 type Props = {
-  items: CartItem[];
+  items: ResellerCartItem[];
   onCheckout: () => void;
   onClear: () => void;
 };

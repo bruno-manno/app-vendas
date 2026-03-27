@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ZodError } from "zod";
 
 export function ok<T>(data: T, status = 200) {
   return NextResponse.json(data, { status });
@@ -14,4 +15,32 @@ export function mapAuthError(error: unknown) {
     if (error.message === "FORBIDDEN") return fail("Acesso negado", 403);
   }
   return fail("Erro inesperado", 500);
+}
+
+type RouteErrorOptions = {
+  fallbackMessage?: string;
+  validationStatus?: number;
+  domainStatus?: number;
+  zodMessage?: (error: ZodError) => string;
+};
+
+export function mapRouteError(error: unknown, options: RouteErrorOptions = {}) {
+  const {
+    fallbackMessage = "Erro inesperado",
+    validationStatus = 400,
+    domainStatus = 400,
+    zodMessage,
+  } = options;
+
+  if (error instanceof ZodError) {
+    const message = zodMessage ? zodMessage(error) : "Dados inválidos.";
+    return fail(message, validationStatus);
+  }
+  if (error instanceof Error) {
+    if (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN") {
+      return mapAuthError(error);
+    }
+    return fail(error.message || fallbackMessage, domainStatus);
+  }
+  return fail(fallbackMessage, 500);
 }

@@ -2,11 +2,19 @@
   "name": "app-vendas",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "npm@10",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "node -e \"console.log('No automated tests configured yet.')\"",
+    "format:check": "eslint . --max-warnings=0",
+    "check": "npm run lint && npm run typecheck && npm run build",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "tsx prisma/seed.ts",

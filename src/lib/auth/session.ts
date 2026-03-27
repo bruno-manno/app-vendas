@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import { UserRole } from "@prisma/client";
 import { db } from "@/server/db/client";
+import { getJwtSecret } from "@/lib/env";
 
 export const AUTH_COOKIE = "appvendas_token";
 
@@ -13,15 +14,11 @@ export type AuthPayload = {
 };
 
 export function signAuthToken(payload: AuthPayload) {
-  const secret = process.env.JWT_SECRET?.trim();
-  if (!secret) throw new Error("JWT_SECRET is not set.");
-  return jwt.sign(payload, secret, { expiresIn: "7d" });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: "7d" });
 }
 
 export function verifyAuthToken(token: string) {
-  const secret = process.env.JWT_SECRET?.trim();
-  if (!secret) throw new Error("JWT_SECRET is not set.");
-  return jwt.verify(token, secret) as AuthPayload;
+  return jwt.verify(token, getJwtSecret()) as AuthPayload;
 }
 
 export async function setAuthCookie(payload: AuthPayload) {

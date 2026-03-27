@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ProductCard } from "@/components/ProductCard";
 import { CartDrawer } from "@/components/CartDrawer";
-import type { CartItem, Product } from "@/lib/types";
+import type { Product, ResellerCartItem } from "@/lib/types";
 
 function buildQuery(name: string, size: string, color: string) {
   const params = new URLSearchParams();
@@ -16,7 +16,7 @@ function buildQuery(name: string, size: string, color: string) {
 
 export default function ResellerCatalogPage() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<ResellerCartItem[]>([]);
   const [message, setMessage] = useState("");
   const [nameFilter, setNameFilter] = useState("");
   const [debouncedName, setDebouncedName] = useState("");
@@ -45,7 +45,7 @@ export default function ResellerCatalogPage() {
     return () => clearTimeout(timer);
   }, [loadProducts]);
 
-  function addToCart(item: CartItem) {
+  function addToCart(item: ResellerCartItem) {
     setCart((prev) => {
       const index = prev.findIndex((entry) => entry.variantId === item.variantId);
       if (index === -1) return [...prev, item];

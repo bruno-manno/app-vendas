@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { getJwtSecret } from "@/lib/env";
 
 const AUTH_COOKIE = "appvendas_token";
 
@@ -10,11 +11,8 @@ type TokenPayload = {
 };
 
 function verifyToken(token: string) {
-  const secret = process.env.JWT_SECRET?.trim();
-  if (!secret) return null;
-
   try {
-    return jwt.verify(token, secret) as TokenPayload;
+    return jwt.verify(token, getJwtSecret()) as TokenPayload;
   } catch {
     return null;
   }

@@ -1,5 +1,5 @@
 import { UserRole } from "@prisma/client";
-import { getCurrentUser } from "./session";
+import { getCurrentUser } from "@/lib/auth/session";
 
 /**
  * Reusable authorization helpers for API routes.

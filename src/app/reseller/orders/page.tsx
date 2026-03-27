@@ -25,20 +25,33 @@ export default function ResellerOrdersPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    void fetch("/api/reseller/orders").then(async (response) => {
-      const data: unknown = await response.json();
-      if (!response.ok || !Array.isArray(data)) {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const response = await fetch("/api/reseller/orders");
+        const data: unknown = await response.json();
+        if (cancelled) return;
+        if (!response.ok || !Array.isArray(data)) {
+          setOrders([]);
+          setLoadError(
+            response.status === 401 || response.status === 403
+              ? "Faça login como revendedora para ver seus pedidos."
+              : "Não foi possível carregar os pedidos.",
+          );
+          return;
+        }
+        setLoadError(null);
+        setOrders(data);
+      } catch {
+        if (cancelled) return;
         setOrders([]);
-        setLoadError(
-          response.status === 401 || response.status === 403
-            ? "Faça login como revendedora para ver seus pedidos."
-            : "Não foi possível carregar os pedidos.",
-        );
-        return;
+        setLoadError("Não foi possível carregar os pedidos.");
       }
-      setLoadError(null);
-      setOrders(data);
-    });
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (

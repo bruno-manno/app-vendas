@@ -1,14 +1,10 @@
 import { PrismaClient } from "@prisma/client";
+import { slugify } from "../../src/lib/slug";
 
 const prisma = new PrismaClient();
 
 const DEFAULT_STORE_NAME = process.env.DEFAULT_STORE_NAME?.trim() || "Loja padrão";
-const DEFAULT_STORE_SLUG =
-  process.env.DEFAULT_STORE_SLUG?.trim() ||
-  DEFAULT_STORE_NAME.toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "") ||
-  "loja-padrao";
+const DEFAULT_STORE_SLUG = process.env.DEFAULT_STORE_SLUG?.trim() || slugify(DEFAULT_STORE_NAME, "loja-padrao");
 
 async function main() {
   const store = await prisma.store.upsert({

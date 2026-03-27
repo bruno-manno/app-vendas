@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FloatingCartButton } from "@/components/public/FloatingCartButton";
+import { getWhatsappNumberEnv } from "@/lib/env";
 import { isValidPublicSlug } from "@/lib/public/slug";
 import { db } from "@/server/db/client";
 
@@ -9,8 +10,7 @@ type Props = {
 };
 
 function getWhatsappNumber() {
-  const raw = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? process.env.WHATSAPP_NUMBER ?? "";
-  return raw.replace(/\D/g, "");
+  return getWhatsappNumberEnv();
 }
 
 export default async function PublicCatalogPage({ params }: Props) {

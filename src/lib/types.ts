@@ -14,7 +14,7 @@ export type Product = {
   variants: ProductVariant[];
 };
 
-export type CartItem = {
+export type ResellerCartItem = {
   variantId: string;
   productName: string;
   size: string;

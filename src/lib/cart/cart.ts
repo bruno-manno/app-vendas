@@ -1,3 +1,5 @@
+import { formatPriceBRL } from "@/lib/format/price";
+
 export type CartVariants = {
   size?: string;
   color?: string;
@@ -148,12 +150,6 @@ function toAbsoluteUrl(link: string, baseUrl?: string) {
   return `${normalizedBase}${normalizedPath}`;
 }
 
-function formatPrice(price: number) {
-  const safePrice = Number.isFinite(price) ? price : 0;
-  const formatted = safePrice.toFixed(2).replace(/\.00$/, "");
-  return `R$${formatted}`;
-}
-
 export function generateWhatsappMessage(cart: CartItem[], baseUrl?: string) {
   if (!cart.length) return "";
   const header = "Olá! Quero comprar:";
@@ -162,7 +158,7 @@ export function generateWhatsappMessage(cart: CartItem[], baseUrl?: string) {
     const variantsText = formatVariants(item.variants);
     if (variantsText) itemLines.push(variantsText);
     if (item.isOutOfStock) itemLines.push("Gostaria de encomendar este produto");
-    itemLines.push(formatPrice(item.price));
+    itemLines.push(formatPriceBRL(item.price));
     itemLines.push("");
     itemLines.push(toAbsoluteUrl(item.link, baseUrl));
     return itemLines.join("\n");

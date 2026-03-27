@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { fail, ok } from "@/lib/api";
+import { mapRouteError, ok } from "@/lib/api";
 import { withAdminRoute } from "@/lib/api/withRole";
 import { getStoreId } from "@/lib/auth";
 import { registerPayment } from "@/server/services/payment.service";
@@ -21,9 +20,9 @@ export const POST = withAdminRoute(async (request, _context, user) => {
 
     return ok(payment, 201);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return fail(zodFirstErrorMessage(error), 400);
-    }
-    return fail("Não foi possível registrar o pagamento.", 400);
+    return mapRouteError(error, {
+      zodMessage: zodFirstErrorMessage,
+      fallbackMessage: "Não foi possível registrar o pagamento.",
+    });
   }
 });

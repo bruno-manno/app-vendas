@@ -38,20 +38,33 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void fetch("/api/admin/dashboard").then(async (res) => {
-      const json: unknown = await res.json();
-      if (!res.ok) {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const res = await fetch("/api/admin/dashboard");
+        const json: unknown = await res.json();
+        if (cancelled) return;
+        if (!res.ok) {
+          setData(null);
+          setError(
+            res.status === 401 || res.status === 403
+              ? "Faça login como administradora."
+              : "Não foi possível carregar o painel.",
+          );
+          return;
+        }
+        setError(null);
+        setData(json as DashboardPayload);
+      } catch {
+        if (cancelled) return;
         setData(null);
-        setError(
-          res.status === 401 || res.status === 403
-            ? "Faça login como administradora."
-            : "Não foi possível carregar o painel.",
-        );
-        return;
+        setError("Não foi possível carregar o painel.");
       }
-      setError(null);
-      setData(json as DashboardPayload);
-    });
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (error) {

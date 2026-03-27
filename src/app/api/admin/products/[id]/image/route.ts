@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { fail, ok } from "@/lib/api";
+import { mapRouteError, ok } from "@/lib/api";
 import { withAdminRoute } from "@/lib/api/withRole";
 import { getStoreId } from "@/lib/auth";
 import { updateProductImage } from "@/server/services/product.service";
@@ -17,7 +16,9 @@ export const POST = withAdminRoute(async (request, context, user) => {
 
     return ok(product);
   } catch (error) {
-    if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
-    return fail("Não foi possível atualizar a imagem.", 400);
+    return mapRouteError(error, {
+      zodMessage: zodFirstErrorMessage,
+      fallbackMessage: "Não foi possível atualizar a imagem.",
+    });
   }
 });
