@@ -17,6 +17,7 @@ All **user-facing UI copy** is in **Brazilian Portuguese (pt-BR)**. Application 
 - Tailwind CSS
 - Zod for request validation
 - Vitest for automated tests
+- Capacitor (Android shell using remote URL)
 
 ## Project structure
 
@@ -189,6 +190,29 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 6. Start app: `npm run dev`
 7. Run full checks before merge: `npm run check`
 
+## Mobile app (Capacitor, Android first)
+
+This repository now uses Capacitor instead of PWA service workers.
+
+1. Set mobile server URL for build/sync commands:
+   - PowerShell: `$env:CAPACITOR_SERVER_URL="https://your-production-domain.com"`
+2. Sync Android project:
+   - `npm run cap:sync:android`
+3. Open Android Studio:
+   - `npm run cap:open:android`
+4. Build and run debug app from Android Studio.
+
+Capacitor configuration:
+- `appId`: `com.appvendas.mobile`
+- `appName`: `App Vendas`
+- remote URL strategy (`server.url`) with HTTPS-only policy.
+- fallback page for connectivity errors: `public/mobile-connection-error.html`
+
+Mobile runtime additions:
+- Capacitor detection (`window.Capacitor` / native platform) in `src/lib/mobile/client.ts`.
+- External links (e.g. WhatsApp) are opened via system browser on mobile app.
+- Mobile WebView diagnostics bootstrap posts client-side errors to `POST /api/client-logs`.
+
 Demo users (from seed):
 
 - Admin: `admin@appvendas.com` / `admin123`
@@ -242,3 +266,10 @@ Demo users (from seed):
 5. Optional: `npm run prisma:seed` for demo data (non-production only).
 
 For Railway (app + DB), use the same `DATABASE_URL` / `JWT_SECRET` and run generate + migrate in the deployment pipeline.
+
+## iOS phase 2 checklist
+
+1. Add iOS platform on macOS: `npx cap add ios`.
+2. Set `CAPACITOR_SERVER_URL` and run `npx cap sync ios`.
+3. Validate login/session persistence, upload flows, and external link behavior.
+4. Validate App Store privacy manifest and release signing requirements.

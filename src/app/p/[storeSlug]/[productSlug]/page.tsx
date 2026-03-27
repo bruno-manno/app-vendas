@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddToCartButton } from "@/components/public/AddToCartButton";
+import { ExternalUrlButton } from "@/components/public/ExternalUrlButton";
 import { FloatingCartButton } from "@/components/public/FloatingCartButton";
 import { formatPriceBRL } from "@/lib/format/price";
 import { ProductShareButton } from "@/components/public/ProductShareButton";
@@ -323,14 +324,11 @@ export default async function PublicProductPage({ params, searchParams }: Props)
               disabled={false}
             />
             {whatsappLink ? (
-              <a
+              <ExternalUrlButton
                 href={whatsappLink}
-                target="_blank"
-                rel="noreferrer"
+                label={isOutOfStock ? "Encomenda disponível" : "Comprar pelo WhatsApp"}
                 className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99]"
-              >
-                {isOutOfStock ? "Encomenda disponível" : "Comprar pelo WhatsApp"}
-              </a>
+              />
             ) : (
               <button
                 type="button"

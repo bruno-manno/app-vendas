@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="false">
+        <!-- Replace with your production hostname when CAPACITOR_SERVER_URL is finalized. -->
+        <domain includeSubdomains="true">appvendas.example.com</domain>
+    </domain-config>
+</network-security-config>
