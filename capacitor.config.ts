@@ -7,9 +7,9 @@ const config: CapacitorConfig = {
   appName: "App Vendas",
   webDir: "public",
   server: {
-    url: configuredServerUrl || "https://appvendas.example.com",
-    androidScheme: "https",
-    cleartext: false,
+    url: configuredServerUrl || "http://10.0.2.2:3000",
+    androidScheme: "http",
+    cleartext: true,
     errorPath: "mobile-connection-error.html",
   },
   android: {
