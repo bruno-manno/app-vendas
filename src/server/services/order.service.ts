@@ -1,6 +1,7 @@
 import { Prisma, OrderStatus } from "@prisma/client";
 import { logEvent } from "@/lib/logger";
 import { db } from "@/server/db/client";
+import { ADMIN_ORDER_INCLUDE, findAdminOrders, findResellerOrders, ORDER_WITH_ITEMS_INCLUDE } from "@/server/repositories/order.repository";
 
 const CANCELLABLE_STATUSES: OrderStatus[] = [OrderStatus.PENDING, OrderStatus.PREPARING];
 
@@ -11,25 +12,6 @@ type CheckoutItem = {
   variantId: string;
   quantity: number;
 };
-
-const ORDER_WITH_ITEMS_INCLUDE = {
-  items: {
-    include: {
-      variant: {
-        include: {
-          product: true,
-        },
-      },
-    },
-  },
-} as const;
-
-const ADMIN_ORDER_INCLUDE = {
-  ...ORDER_WITH_ITEMS_INCLUDE,
-  reseller: {
-    select: { id: true, name: true, email: true },
-  },
-} as const;
 
 /** Merge duplicate variant lines in the cart (same variantId). */
 function aggregateQuantities(items: CheckoutItem[]): CheckoutItem[] {
@@ -251,18 +233,14 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
   });
 }
 
-export async function getResellerOrders(storeId: string, resellerId: string) {
-  return db.order.findMany({
-    where: { storeId, resellerId },
-    include: ORDER_WITH_ITEMS_INCLUDE,
-    orderBy: { createdAt: "desc" },
-  });
+export async function getResellerOrders(
+  storeId: string,
+  resellerId: string,
+  pagination: { skip: number; take: number },
+) {
+  return findResellerOrders(storeId, resellerId, pagination);
 }
 
-export async function getAdminOrders(storeId: string) {
-  return db.order.findMany({
-    where: { storeId },
-    include: ADMIN_ORDER_INCLUDE,
-    orderBy: { createdAt: "desc" },
-  });
+export async function getAdminOrders(storeId: string, pagination: { skip: number; take: number }) {
+  return findAdminOrders(storeId, pagination);
 }

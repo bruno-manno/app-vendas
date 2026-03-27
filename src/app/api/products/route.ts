@@ -1,5 +1,6 @@
 import { fail, mapAuthError, ok } from "@/lib/api";
 import { getStoreId, requireAuth } from "@/lib/auth";
+import { parsePagination } from "@/server/http/pagination";
 import { getCatalogProducts } from "@/server/services/product.service";
 import { catalogQuerySchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
@@ -21,8 +22,12 @@ export async function GET(request: Request) {
     const name = parsed.data.name.trim();
     const size = parsed.data.size.trim();
     const color = parsed.data.color.trim();
+    const pagination = parsePagination(request.url);
 
-    const products = await getCatalogProducts({ storeId, name, size, color });
+    const products = await getCatalogProducts({ storeId, name, size, color }, {
+      skip: pagination.skip,
+      take: pagination.limit,
+    });
 
     return ok(products);
   } catch (error) {

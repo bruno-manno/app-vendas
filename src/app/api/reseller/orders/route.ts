@@ -1,6 +1,7 @@
 import { mapRouteError, ok } from "@/lib/api";
 import { withResellerRoute } from "@/lib/api/withRole";
 import { getStoreId } from "@/lib/auth";
+import { parsePagination } from "@/server/http/pagination";
 import { createOrderForReseller, getResellerOrders } from "@/server/services/order.service";
 import { parseJsonBody } from "@/server/validation/request";
 import { checkoutSchema } from "@/server/validation/schemas";
@@ -20,8 +21,12 @@ export const POST = withResellerRoute(async (request, _context, user) => {
   }
 });
 
-export const GET = withResellerRoute(async (_request, _context, user) => {
+export const GET = withResellerRoute(async (request, _context, user) => {
   const storeId = getStoreId(user);
-  const orders = await getResellerOrders(storeId, user.id);
+  const pagination = parsePagination(request.url);
+  const orders = await getResellerOrders(storeId, user.id, {
+    skip: pagination.skip,
+    take: pagination.limit,
+  });
   return ok(orders);
 });

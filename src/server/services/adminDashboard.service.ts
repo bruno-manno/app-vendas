@@ -1,6 +1,7 @@
-import { OrderStatus, UserRole } from "@prisma/client";
+import { OrderStatus } from "@prisma/client";
 import { db } from "@/server/db/client";
-import { getResellerBalance } from "@/server/services/balance.service";
+import { aggregateTopProducts } from "@/server/repositories/order.repository";
+import { findResellersByName } from "@/server/repositories/user.repository";
 
 const RECENT_ORDERS_LIMIT = 8;
 const TOP_PRODUCTS_LIMIT = 5;
@@ -25,65 +26,44 @@ export async function getAdminDashboardSnapshot(storeId: string) {
         },
       },
     }),
-    db.user.findMany({
-      where: { storeId, role: UserRole.RESELLER },
-      select: { id: true, name: true, email: true },
-      orderBy: { name: "asc" },
+    findResellersByName(storeId),
+  ]);
+
+  const [orderAgg, paymentAgg] = await Promise.all([
+    db.order.groupBy({
+      by: ["resellerId"],
+      where: { storeId, status: { not: OrderStatus.CANCELLED } },
+      _sum: { totalAmount: true },
+    }),
+    db.payment.groupBy({
+      by: ["resellerId"],
+      where: { storeId },
+      _sum: { amount: true },
     }),
   ]);
 
-  const balances = await Promise.all(
-    resellers.map(async (r) => {
-      const b = await getResellerBalance(storeId, r.id);
-      return {
-        id: r.id,
-        name: r.name,
-        email: r.email,
-        totalOrders: b.totalOrders,
-        totalPayments: b.totalPayments,
-        currentBalance: b.currentBalance,
-      };
-    }),
-  );
+  const orderByReseller = new Map(orderAgg.map((row) => [row.resellerId, Number(row._sum.totalAmount ?? 0)]));
+  const paymentsByReseller = new Map(paymentAgg.map((row) => [row.resellerId, Number(row._sum.amount ?? 0)]));
+
+  const balances = resellers.map((r) => {
+    const totalOrders = orderByReseller.get(r.id) ?? 0;
+    const totalPayments = paymentsByReseller.get(r.id) ?? 0;
+    return {
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      totalOrders,
+      totalPayments,
+      currentBalance: totalOrders - totalPayments,
+    };
+  });
 
   const resellersWithDueBalance = balances
     .filter((row) => row.currentBalance > 0)
     .sort((a, b) => b.currentBalance - a.currentBalance)
     .slice(0, DUE_RESELLERS_LIMIT);
 
-  const orderItems = await db.orderItem.findMany({
-    where: {
-      order: { storeId, status: { not: OrderStatus.CANCELLED } },
-    },
-    select: {
-      quantity: true,
-      variant: {
-        select: {
-          product: { select: { id: true, name: true } },
-        },
-      },
-    },
-  });
-
-  const productTotals = new Map<
-    string,
-    { productId: string; name: string; quantitySold: number }
-  >();
-
-  for (const row of orderItems) {
-    const p = row.variant.product;
-    const prev = productTotals.get(p.id) ?? {
-      productId: p.id,
-      name: p.name,
-      quantitySold: 0,
-    };
-    prev.quantitySold += row.quantity;
-    productTotals.set(p.id, prev);
-  }
-
-  const topProducts = Array.from(productTotals.values())
-    .sort((a, b) => b.quantitySold - a.quantitySold)
-    .slice(0, TOP_PRODUCTS_LIMIT);
+  const topProducts = await aggregateTopProducts(storeId, TOP_PRODUCTS_LIMIT);
 
   return {
     recentOrders,

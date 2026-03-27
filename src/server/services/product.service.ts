@@ -3,6 +3,7 @@ import path from "path";
 import { db } from "@/server/db/client";
 import { Prisma } from "@prisma/client";
 import { slugify } from "@/lib/slug";
+import { findCatalogProducts } from "@/server/repositories/product.repository";
 
 async function buildUniqueProductSlug(tx: Prisma.TransactionClient, storeId: string, name: string) {
   const baseSlug = slugify(name, "produto");
@@ -215,28 +216,6 @@ export async function getCatalogProducts(filters: {
   name?: string;
   size?: string;
   color?: string;
-}) {
-  const where: Prisma.ProductWhereInput = {
-    storeId: filters.storeId,
-    isActive: true,
-  };
-
-  if (filters.name) {
-    where.name = { contains: filters.name, mode: "insensitive" };
-  }
-
-  if (filters.size || filters.color) {
-    where.variants = {
-      some: {
-        ...(filters.size ? { size: filters.size } : {}),
-        ...(filters.color ? { color: filters.color } : {}),
-      },
-    };
-  }
-
-  return db.product.findMany({
-    where,
-    include: { variants: true },
-    orderBy: { createdAt: "desc" },
-  });
+}, pagination: { skip: number; take: number }) {
+  return findCatalogProducts(filters, pagination);
 }

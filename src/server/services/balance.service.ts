@@ -1,5 +1,6 @@
 import { OrderStatus } from "@prisma/client";
 import { db } from "@/server/db/client";
+import { findResellerPayments } from "@/server/repositories/payment.repository";
 
 export async function getResellerBalance(storeId: string, resellerId: string) {
   const [ordersAgg, paymentsAgg] = await Promise.all([
@@ -28,15 +29,10 @@ export async function getResellerBalance(storeId: string, resellerId: string) {
   };
 }
 
-export async function getResellerPaymentHistory(storeId: string, resellerId: string) {
-  return db.payment.findMany({
-    where: { storeId, resellerId },
-    orderBy: { paidAt: "desc" },
-    select: {
-      id: true,
-      amount: true,
-      paidAt: true,
-      note: true,
-    },
-  });
+export async function getResellerPaymentHistory(
+  storeId: string,
+  resellerId: string,
+  pagination: { skip: number; take: number },
+) {
+  return findResellerPayments(storeId, resellerId, pagination);
 }
