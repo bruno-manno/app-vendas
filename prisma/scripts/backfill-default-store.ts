@@ -25,8 +25,8 @@ async function main() {
     }),
     prisma.product.updateMany({
       // Prisma schema defines `Product.storeId` as required, but the DB might still contain legacy NULLs.
-      // Cast to `any` to allow the backfill to run without failing type-check.
-      where: { storeId: null as any },
+      // Cast to `unknown` to allow the backfill to run without failing type-check.
+      where: { storeId: null as unknown as string },
       data: { storeId: store.id },
     }),
     prisma.productVariant.updateMany({
@@ -45,7 +45,7 @@ async function main() {
 
   const [nullUsers, nullProducts, nullVariants, nullOrders, nullPayments] = await Promise.all([
     prisma.user.count({ where: { storeId: null } }),
-    prisma.product.count({ where: { storeId: null as any } }),
+    prisma.product.count({ where: { storeId: null as unknown as string } }),
     prisma.productVariant.count({ where: { storeId: null } }),
     prisma.order.count({ where: { storeId: null } }),
     prisma.payment.count({ where: { storeId: null } }),

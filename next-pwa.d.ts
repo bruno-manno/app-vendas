@@ -6,6 +6,7 @@ declare module "next-pwa" {
     disable?: boolean;
     register?: boolean;
     skipWaiting?: boolean;
+    runtimeCaching?: unknown;
   };
 
   function nextPwa(options?: NextPwaOptions): (config: NextConfig) => NextConfig;

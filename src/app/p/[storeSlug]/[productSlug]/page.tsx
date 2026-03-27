@@ -6,6 +6,7 @@ import { FloatingCartButton } from "@/components/public/FloatingCartButton";
 import { ProductShareButton } from "@/components/public/ProductShareButton";
 import { isValidPublicSlug } from "@/lib/public/slug";
 import { db } from "@/server/db/client";
+import { headers } from "next/headers";
 
 type Props = {
   params: Promise<{ storeSlug: string; productSlug: string }>;
@@ -31,6 +32,20 @@ function buildSelfLink(basePath: string, selectedSize?: string, selectedColor?: 
   return queryString ? `${basePath}?${queryString}` : basePath;
 }
 
+async function getOriginFromRequestHeaders() {
+  const h = await headers();
+  const host = h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  if (!host) return "";
+  return `${proto}://${host}`;
+}
+
+function formatPrice(price: number) {
+  const safePrice = Number.isFinite(price) ? price : 0;
+  // Keep message compact (e.g. "R$79" instead of "R$79.00")
+  return `R$${safePrice.toFixed(2).replace(/\.00$/, "")}`;
+}
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { storeSlug, productSlug } = await params;
   const query = await searchParams;
@@ -40,17 +55,23 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     };
   }
 
+  const store = await db.store.findUnique({
+    where: { slug: storeSlug },
+    select: { id: true, name: true },
+  });
+
+  if (!store) {
+    return {
+      title: "Produto não encontrado - App Vendas",
+    };
+  }
+
   const product = await db.product.findFirst({
-    where: {
-      slug: productSlug,
-      isActive: true,
-      store: { slug: storeSlug },
-    },
+    where: { slug: productSlug, isActive: true, storeId: store.id },
     select: {
       name: true,
       description: true,
       imageUrl: true,
-      store: { select: { name: true } },
     },
   });
 
@@ -63,17 +84,16 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const selectedSize = readQueryValue(query.size);
   const selectedColor = readQueryValue(query.color);
   const pagePath = buildSelfLink(`/p/${storeSlug}/${productSlug}`, selectedSize, selectedColor);
-  const metadataDescription =
-    product.description ?? `Veja este produto no catálogo da ${product.store.name}.`;
+  const metadataDescription = product.description ?? `Veja este produto no catálogo da ${store.name}.`;
 
   return {
-    title: `${product.name} - ${product.store.name}`,
+    title: `${product.name} - ${store.name}`,
     description: metadataDescription,
     alternates: {
       canonical: pagePath,
     },
     openGraph: {
-      title: `${product.name} - ${product.store.name}`,
+      title: `${product.name} - ${store.name}`,
       description: metadataDescription,
       type: "website",
       locale: "pt_BR",
@@ -83,7 +103,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     },
     twitter: {
       card: product.imageUrl ? "summary_large_image" : "summary",
-      title: `${product.name} - ${product.store.name}`,
+      title: `${product.name} - ${store.name}`,
       description: metadataDescription,
       images: product.imageUrl ? [product.imageUrl] : [],
     },
@@ -95,20 +115,30 @@ export default async function PublicProductPage({ params, searchParams }: Props)
   const query = await searchParams;
   if (!isValidPublicSlug(storeSlug) || !isValidPublicSlug(productSlug)) notFound();
 
+  const store = await db.store.findUnique({
+    where: { slug: storeSlug },
+    select: { id: true, name: true, slug: true },
+  });
+
+  if (!store) notFound();
+
   const product = await db.product.findFirst({
-    where: {
-      slug: productSlug,
-      isActive: true,
-      store: { slug: storeSlug },
-    },
-    include: {
-      store: {
+    where: { slug: productSlug, isActive: true, storeId: store.id },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      imageUrl: true,
+      slug: true,
+      variants: {
         select: {
-          name: true,
-          slug: true,
+          id: true,
+          size: true,
+          color: true,
+          stockQuantity: true,
+          resellerPrice: true,
         },
       },
-      variants: true,
     },
   });
 
@@ -116,52 +146,78 @@ export default async function PublicProductPage({ params, searchParams }: Props)
 
   const allSizes = Array.from(new Set(product.variants.map((variant) => variant.size)));
   const allColors = Array.from(new Set(product.variants.map((variant) => variant.color)));
-  const availableVariants = product.variants.filter((variant) => variant.stockQuantity > 0);
-  const selectedSize = readQueryValue(query.size);
-  const selectedColor = readQueryValue(query.color);
-  const selectedVariant =
-    product.variants.find(
-      (variant) =>
-        variant.size.toLowerCase() === selectedSize.toLowerCase() &&
-        variant.color.toLowerCase() === selectedColor.toLowerCase(),
-    ) ??
-    product.variants.find((variant) => variant.size.toLowerCase() === selectedSize.toLowerCase()) ??
-    product.variants.find((variant) => variant.color.toLowerCase() === selectedColor.toLowerCase()) ??
-    null;
-  const prices = availableVariants.map((variant) => Number(variant.resellerPrice));
-  const minPrice = prices.length ? Math.min(...prices) : 0;
-  const stockStatus = selectedVariant
-    ? selectedVariant.stockQuantity > 0
-      ? "Disponível"
-      : "Esgotado"
-    : availableVariants.length > 0
-      ? "Disponível"
-      : "Esgotado";
 
+  const requestedSize = readQueryValue(query.size) || undefined;
+  const requestedColor = readQueryValue(query.color) || undefined;
+
+  const normalizeValue = (v?: string) => (v ? v.trim().toLowerCase() : "");
+
+  const pickPreferredVariant = (candidates: typeof product.variants) => {
+    if (!candidates.length) return null;
+    return candidates.find((v) => v.stockQuantity > 0) ?? candidates[0] ?? null;
+  };
+
+  const effectiveVariant = (() => {
+    if (requestedSize && requestedColor) {
+      const match = product.variants.find(
+        (v) =>
+          normalizeValue(v.size) === normalizeValue(requestedSize) &&
+          normalizeValue(v.color) === normalizeValue(requestedColor),
+      );
+      if (!match) notFound();
+      return match;
+    }
+
+    if (requestedSize) {
+      const matches = product.variants.filter((v) => normalizeValue(v.size) === normalizeValue(requestedSize));
+      if (!matches.length) notFound();
+      return pickPreferredVariant(matches);
+    }
+
+    if (requestedColor) {
+      const matches = product.variants.filter((v) => normalizeValue(v.color) === normalizeValue(requestedColor));
+      if (!matches.length) notFound();
+      return pickPreferredVariant(matches);
+    }
+
+    // Default selection: prefer in-stock, otherwise first variant.
+    return product.variants.find((v) => v.stockQuantity > 0) ?? product.variants[0] ?? null;
+  })();
+
+  if (!effectiveVariant) notFound();
+
+  const selectedSize = effectiveVariant.size;
+  const selectedColor = effectiveVariant.color;
+
+  const stockStatus = effectiveVariant.stockQuantity > 0 ? "Disponível" : "Fora de estoque";
   const whatsappNumber = getWhatsappNumber();
-  const variantMessagePart = selectedVariant
-    ? ` tamanho ${selectedVariant.size} cor ${selectedVariant.color}`
-    : selectedSize
-      ? ` tamanho ${selectedSize}`
-      : selectedColor
-        ? ` cor ${selectedColor}`
-        : "";
-  const whatsappMessage = `Olá! Quero comprar o ${product.name}${variantMessagePart}`;
-  const whatsappLink = whatsappNumber && stockStatus === "Disponível"
+
+  const productPath = `/p/${store.slug}/${product.slug}`;
+  const cartLink = buildSelfLink(productPath, selectedSize, selectedColor);
+  const origin = await getOriginFromRequestHeaders();
+  const absoluteProductLink = origin ? `${origin}${cartLink}` : cartLink;
+
+  const unitPrice = Number(effectiveVariant.resellerPrice);
+  const whatsappHeader = effectiveVariant.stockQuantity > 0 ? "Olá! Quero comprar:" : "Gostaria de encomendar este produto";
+  const whatsappMessage =
+    `${whatsappHeader}\n\n` +
+    `1x ${product.name}\n` +
+    `Tamanho: ${selectedSize}\n` +
+    `Cor: ${selectedColor}\n` +
+    `${formatPrice(unitPrice)}\n\n` +
+    `${absoluteProductLink}`;
+
+  const whatsappLink = whatsappNumber
     ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`
     : "";
-  const productPath = `/p/${product.store.slug}/${product.slug}`;
-  const cartSelectedVariant = selectedVariant ?? availableVariants[0] ?? null;
-  const cartSize = cartSelectedVariant?.size ?? (selectedSize || undefined);
-  const cartColor = cartSelectedVariant?.color ?? (selectedColor || undefined);
-  const cartLink = buildSelfLink(productPath, cartSize, cartColor);
-  const cartPrice = Number(cartSelectedVariant?.resellerPrice ?? minPrice);
+
+  const isOutOfStock = effectiveVariant.stockQuantity <= 0;
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <nav className="mb-4">
         <Link
-          href={`/catalog/${product.store.slug}`}
+          href={`/catalog/${store.slug}`}
           className="text-sm font-medium text-zinc-700 underline-offset-2 hover:underline dark:text-zinc-300"
         >
           Voltar para catálogo
@@ -181,7 +237,7 @@ export default async function PublicProductPage({ params, searchParams }: Props)
         <div className="space-y-4 p-4 sm:p-6">
           <header>
             <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{product.name}</h1>
-            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Loja: {product.store.name}</p>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Loja: {store.name}</p>
           </header>
 
           {product.description ? (
@@ -189,8 +245,10 @@ export default async function PublicProductPage({ params, searchParams }: Props)
           ) : null}
 
           <div className="rounded-xl bg-zinc-100 p-4 dark:bg-zinc-900">
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">Preço revendedora</p>
-            <p className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">R$ {minPrice.toFixed(2)}</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">Preço público</p>
+            <p className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
+              R$ {Number.isFinite(unitPrice) ? unitPrice.toFixed(2) : "0,00"}
+            </p>
           </div>
 
           <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
@@ -253,9 +311,9 @@ export default async function PublicProductPage({ params, searchParams }: Props)
             </div>
           </div>
 
-          {selectedVariant ? (
+          {selectedSize && selectedColor ? (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100">
-              Variante selecionada: {selectedVariant.size} / {selectedVariant.color}
+              Variante selecionada: {selectedSize} / {selectedColor}
             </div>
           ) : null}
 
@@ -263,10 +321,11 @@ export default async function PublicProductPage({ params, searchParams }: Props)
             <AddToCartButton
               productId={product.id}
               productName={product.name}
-              price={cartPrice}
-              variants={{ size: cartSize, color: cartColor }}
+              price={unitPrice}
+              variants={{ size: selectedSize, color: selectedColor }}
               link={cartLink}
-              disabled={stockStatus === "Esgotado"}
+              isOutOfStock={isOutOfStock}
+              disabled={false}
             />
             {whatsappLink ? (
               <a
@@ -275,7 +334,7 @@ export default async function PublicProductPage({ params, searchParams }: Props)
                 rel="noreferrer"
                 className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99]"
               >
-                Comprar pelo WhatsApp
+                {isOutOfStock ? "Encomenda disponível" : "Comprar pelo WhatsApp"}
               </a>
             ) : (
               <button
@@ -283,7 +342,7 @@ export default async function PublicProductPage({ params, searchParams }: Props)
                 disabled
                 className="inline-flex w-full items-center justify-center rounded-xl bg-zinc-300 px-4 py-3 text-sm font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
               >
-                {stockStatus === "Esgotado" ? "Produto esgotado" : "WhatsApp indisponível"}
+                WhatsApp indisponível
               </button>
             )}
             <ProductShareButton productName={product.name} />

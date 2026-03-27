@@ -10,10 +10,19 @@ type Props = {
   price: number;
   variants: CartVariants;
   link: string;
+  isOutOfStock?: boolean;
   disabled?: boolean;
 };
 
-export function AddToCartButton({ productId, productName, price, variants, link, disabled = false }: Props) {
+export function AddToCartButton({
+  productId,
+  productName,
+  price,
+  variants,
+  link,
+  isOutOfStock = false,
+  disabled = false,
+}: Props) {
   const [message, setMessage] = useState("");
 
   function handleAddToCart() {
@@ -24,6 +33,7 @@ export function AddToCartButton({ productId, productName, price, variants, link,
       price,
       variants,
       link,
+      isOutOfStock,
     });
 
     setMessage("Produto adicionado ao carrinho");

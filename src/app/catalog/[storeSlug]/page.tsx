@@ -38,11 +38,23 @@ export default async function PublicCatalogPage({ params }: Props) {
       variants: {
         select: {
           resellerPrice: true,
+          stockQuantity: true,
         },
       },
     },
     orderBy: { createdAt: "desc" },
   });
+
+  const inStockProducts: typeof products = [];
+  const outOfStockProducts: typeof products = [];
+
+  for (const product of products) {
+    const totalStock = product.variants.reduce((sum, v) => sum + v.stockQuantity, 0);
+    if (totalStock <= 0) outOfStockProducts.push(product);
+    else inStockProducts.push(product);
+  }
+
+  const orderedProducts = [...inStockProducts, ...outOfStockProducts];
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
@@ -51,15 +63,17 @@ export default async function PublicCatalogPage({ params }: Props) {
         <p className="mt-2 text-base text-zinc-600 dark:text-zinc-400">Catálogo público de produtos</p>
       </header>
 
-      {products.length === 0 ? (
+      {orderedProducts.length === 0 ? (
         <div className="rounded-2xl border border-zinc-200 bg-white p-6 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
           Nenhum produto ativo disponível no momento.
         </div>
       ) : (
         <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((product) => {
+          {orderedProducts.map((product) => {
             const prices = product.variants.map((variant) => Number(variant.resellerPrice));
             const minPrice = prices.length ? Math.min(...prices) : 0;
+            const totalStock = product.variants.reduce((sum, v) => sum + v.stockQuantity, 0);
+            const isOutOfStock = totalStock <= 0;
 
             return (
               <article
@@ -77,8 +91,11 @@ export default async function PublicCatalogPage({ params }: Props) {
                 <div className="flex flex-1 flex-col gap-3 p-5">
                   <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{product.name}</h2>
                   <p className="text-base text-zinc-600 dark:text-zinc-400">
-                    Preço revendedora: R$ {minPrice.toFixed(2)}
+                    Preço público: R$ {minPrice.toFixed(2)}
                   </p>
+                  {isOutOfStock ? (
+                    <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Fora de estoque</p>
+                  ) : null}
                   <div className="mt-auto pt-1">
                     <Link
                       href={`/p/${store.slug}/${product.slug}`}

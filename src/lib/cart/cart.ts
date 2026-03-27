@@ -9,6 +9,7 @@ export type CartItem = {
   quantity: number;
   price: number;
   variants: CartVariants;
+  isOutOfStock?: boolean;
   link: string;
 };
 
@@ -46,22 +47,27 @@ function parseCart(rawValue: string | null): CartItem[] {
   try {
     const parsed = JSON.parse(rawValue) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map((item) => {
-        const entry = item as Partial<CartItem>;
-        if (!entry.productId || !entry.productName || !entry.link) return null;
-        const quantity = Math.max(1, Number(entry.quantity) || 1);
-        const price = Number(entry.price);
-        return {
-          productId: entry.productId,
-          productName: entry.productName,
-          quantity,
-          price: Number.isFinite(price) ? price : 0,
-          variants: normalizeVariants(entry.variants),
-          link: entry.link,
-        } satisfies CartItem;
-      })
-      .filter((item): item is CartItem => Boolean(item));
+
+    const items: CartItem[] = [];
+    for (const item of parsed) {
+      const entry = item as Partial<CartItem>;
+      if (!entry.productId || !entry.productName || !entry.link) continue;
+
+      const quantity = Math.max(1, Number(entry.quantity) || 1);
+      const price = Number(entry.price);
+
+      items.push({
+        productId: entry.productId,
+        productName: entry.productName,
+        quantity,
+        price: Number.isFinite(price) ? price : 0,
+        variants: normalizeVariants(entry.variants),
+        isOutOfStock: Boolean(entry.isOutOfStock),
+        link: entry.link,
+      });
+    }
+
+    return items;
   } catch {
     return [];
   }
@@ -100,6 +106,7 @@ export function addToCart(item: CartItem) {
       quantity: Math.max(1, Number(item.quantity) || 1),
       price: Number.isFinite(Number(item.price)) ? Number(item.price) : 0,
       variants,
+      isOutOfStock: Boolean(item.isOutOfStock),
     });
   }
 
@@ -154,6 +161,7 @@ export function generateWhatsappMessage(cart: CartItem[], baseUrl?: string) {
     const itemLines = [`${item.quantity}x ${item.productName}`];
     const variantsText = formatVariants(item.variants);
     if (variantsText) itemLines.push(variantsText);
+    if (item.isOutOfStock) itemLines.push("Gostaria de encomendar este produto");
     itemLines.push(formatPrice(item.price));
     itemLines.push("");
     itemLines.push(toAbsoluteUrl(item.link, baseUrl));
