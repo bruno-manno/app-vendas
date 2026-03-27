@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logWarn } from "@/lib/logger";
 
 const envSchema = z.object({
   DATABASE_URL: z.string().trim().min(1, { message: "DATABASE_URL is not set." }),
@@ -25,7 +26,9 @@ function getEnv() {
     }
     if (!warnedWeakJwtSecret) {
       warnedWeakJwtSecret = true;
-      console.warn("[env] JWT_SECRET shorter than 32 characters. Use a stronger secret in production.");
+      logWarn("env.weak_jwt_secret", {
+        message: "JWT_SECRET shorter than 32 characters. Use a stronger secret in production.",
+      });
     }
   }
   parsedEnv = result.data;

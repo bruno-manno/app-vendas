@@ -17,6 +17,7 @@ export const PATCH = withAdminRoute(async (request, context, user) => {
     return ok(product);
   } catch (error) {
     return mapRouteError(error, {
+      request,
       zodMessage: zodFirstErrorMessage,
       fallbackMessage: "Não foi possível atualizar o produto.",
     });

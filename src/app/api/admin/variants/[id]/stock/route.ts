@@ -17,6 +17,7 @@ export const PATCH = withAdminRoute(async (request, context, user) => {
     return ok(variant);
   } catch (error) {
     return mapRouteError(error, {
+      request,
       zodMessage: zodFirstErrorMessage,
       fallbackMessage: "Não foi possível ajustar o estoque.",
     });

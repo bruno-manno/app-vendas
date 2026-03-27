@@ -17,6 +17,7 @@ export const POST = withAdminRoute(async (request, context, user) => {
     return ok(updated);
   } catch (error) {
     return mapRouteError(error, {
+      request,
       zodMessage: zodFirstErrorMessage,
       fallbackMessage: "Não foi possível atualizar as variantes.",
     });

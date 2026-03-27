@@ -46,7 +46,7 @@ export function withAdminRoute(handler: AdminHandler) {
       const user = await requireAdmin();
       return await handler(request, context, user);
     } catch (error) {
-      return mapAuthError(error);
+      return mapAuthError(error, request);
     }
   };
 }
@@ -64,7 +64,7 @@ export function withResellerRoute(handler: ResellerHandler) {
       const user = await requireReseller();
       return await handler(request, context, user);
     } catch (error) {
-      return mapAuthError(error);
+      return mapAuthError(error, request);
     }
   };
 }

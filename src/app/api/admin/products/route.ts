@@ -21,6 +21,7 @@ export const POST = withAdminRoute(async (request, _context, user) => {
     return ok(product, 201);
   } catch (error) {
     return mapRouteError(error, {
+      request,
       zodMessage: zodFirstErrorMessage,
       fallbackMessage: "Não foi possível criar o produto.",
     });

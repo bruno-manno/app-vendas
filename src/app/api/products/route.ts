@@ -31,6 +31,6 @@ export async function GET(request: Request) {
 
     return ok(products);
   } catch (error) {
-    return mapAuthError(error);
+    return mapAuthError(error, request);
   }
 }

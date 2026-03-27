@@ -15,6 +15,7 @@ export const POST = withResellerRoute(async (request, _context, user) => {
     return ok(order, 201);
   } catch (error) {
     return mapRouteError(error, {
+      request,
       zodMessage: zodFirstErrorMessage,
       fallbackMessage: "Não foi possível finalizar o pedido.",
     });

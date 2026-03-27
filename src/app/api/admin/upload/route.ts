@@ -110,6 +110,7 @@ export const POST = withAdminRoute(async (request, _context, user) => {
     return ok({ imageUrl });
   } catch (error) {
     return mapRouteError(error, {
+      request,
       fallbackMessage: "Não foi possível enviar a imagem.",
     });
   }

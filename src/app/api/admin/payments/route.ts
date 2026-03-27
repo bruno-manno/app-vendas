@@ -21,6 +21,7 @@ export const POST = withAdminRoute(async (request, _context, user) => {
     return ok(payment, 201);
   } catch (error) {
     return mapRouteError(error, {
+      request,
       zodMessage: zodFirstErrorMessage,
       fallbackMessage: "Não foi possível registrar o pagamento.",
     });
