@@ -1,5 +1,10 @@
 import { logEvent } from "@/lib/logger";
 import { db } from "@/server/db/client";
+import {
+  decrementVariantStockIfSufficient,
+  findVariantInStore,
+  incrementVariantStock,
+} from "@/server/repositories/variant.repository";
 
 export type StockAdjustmentAction = "increase" | "decrease";
 
@@ -14,25 +19,18 @@ export async function adjustVariantStock(
   }
 
   return db.$transaction(async (tx) => {
-    const variant = await tx.productVariant.findFirst({
-      where: { id: variantId, storeId },
-    });
+    const variant = await findVariantInStore(tx, storeId, variantId);
 
     if (!variant) {
       throw new Error("Variante não encontrada.");
     }
 
     if (action === "increase") {
-      const updatedCount = await tx.productVariant.updateMany({
-        where: { id: variantId, storeId },
-        data: { stockQuantity: { increment: quantity } },
-      });
+      const updatedCount = await incrementVariantStock(tx, storeId, variantId, quantity);
       if (updatedCount.count === 0) {
         throw new Error("Variante não encontrada.");
       }
-      const updated = await tx.productVariant.findFirst({
-        where: { id: variantId, storeId },
-      });
+      const updated = await findVariantInStore(tx, storeId, variantId);
       if (!updated) {
         throw new Error("Variante não encontrada.");
       }
@@ -45,24 +43,13 @@ export async function adjustVariantStock(
       return updated;
     }
 
-    const updateResult = await tx.productVariant.updateMany({
-      where: {
-        id: variantId,
-        storeId,
-        stockQuantity: { gte: quantity },
-      },
-      data: {
-        stockQuantity: { decrement: quantity },
-      },
-    });
+    const updateResult = await decrementVariantStockIfSufficient(tx, storeId, variantId, quantity);
 
     if (updateResult.count === 0) {
       throw new Error("Estoque insuficiente para este ajuste.");
     }
 
-    const updated = await tx.productVariant.findFirst({
-      where: { id: variantId, storeId },
-    });
+    const updated = await findVariantInStore(tx, storeId, variantId);
     if (!updated) {
       throw new Error("Variante não encontrada.");
     }

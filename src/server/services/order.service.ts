@@ -1,32 +1,30 @@
-import { Prisma, OrderStatus } from "@prisma/client";
+import { OrderStatus, Prisma } from "@prisma/client";
 import { logEvent } from "@/lib/logger";
+import {
+  aggregateCheckoutLines,
+  CANCELLABLE_ORDER_STATUSES,
+  MAX_CREATE_ORDER_RETRIES,
+  STOCK_INSUFFICIENT_MSG,
+} from "@/domain/order";
 import { db } from "@/server/db/client";
-import { ADMIN_ORDER_INCLUDE, findAdminOrders, findResellerOrders, ORDER_WITH_ITEMS_INCLUDE } from "@/server/repositories/order.repository";
-
-const CANCELLABLE_STATUSES: OrderStatus[] = [OrderStatus.PENDING, OrderStatus.PREPARING];
-
-const STOCK_INSUFFICIENT_MSG = "Estoque insuficiente para este produto.";
-const MAX_CREATE_ORDER_RETRIES = 3;
+import {
+  createPendingOrderWithItems,
+  findAdminOrders,
+  findOrderWithAdminInclude,
+  findOrderWithItemsByStore,
+  findResellerOrders,
+  updateOrderStatusMany,
+} from "@/server/repositories/order.repository";
+import {
+  decrementVariantStockIfSufficient,
+  findVariantInStore,
+  incrementVariantStock,
+} from "@/server/repositories/variant.repository";
 
 type CheckoutItem = {
   variantId: string;
   quantity: number;
 };
-
-/** Merge duplicate variant lines in the cart (same variantId). */
-function aggregateQuantities(items: CheckoutItem[]): CheckoutItem[] {
-  const map = new Map<string, number>();
-  for (const item of items) {
-    if (item.quantity <= 0) {
-      throw new Error("Quantidade inválida.");
-    }
-    map.set(item.variantId, (map.get(item.variantId) ?? 0) + item.quantity);
-  }
-  return Array.from(map.entries()).map(([variantId, quantity]) => ({
-    variantId,
-    quantity,
-  }));
-}
 
 export async function createOrderForReseller(
   storeId: string,
@@ -37,8 +35,7 @@ export async function createOrderForReseller(
     throw new Error("O carrinho está vazio.");
   }
 
-  // Process variants in stable order to reduce write conflicts across concurrent checkouts.
-  const aggregated = aggregateQuantities(items).sort((a, b) =>
+  const aggregated = aggregateCheckoutLines(items).sort((a, b) =>
     a.variantId.localeCompare(b.variantId),
   );
 
@@ -55,30 +52,21 @@ export async function createOrderForReseller(
           let totalAmount = 0;
 
           for (const item of aggregated) {
-            // 1) Load variant (fresh read under SERIALIZABLE)
-            const variant = await tx.productVariant.findFirst({
-              where: { id: item.variantId, storeId },
-            });
+            const variant = await findVariantInStore(tx, storeId, item.variantId);
             if (!variant) {
               throw new Error("Variante não encontrada.");
             }
 
-            // 2) Check stock before mutating
             if (variant.stockQuantity < item.quantity) {
               throw new Error(STOCK_INSUFFICIENT_MSG);
             }
 
-            // 3) Decrease stock atomically (never negative)
-            const updateResult = await tx.productVariant.updateMany({
-              where: {
-                id: item.variantId,
-                storeId,
-                stockQuantity: { gte: item.quantity },
-              },
-              data: {
-                stockQuantity: { decrement: item.quantity },
-              },
-            });
+            const updateResult = await decrementVariantStockIfSufficient(
+              tx,
+              storeId,
+              item.variantId,
+              item.quantity,
+            );
 
             if (updateResult.count === 0) {
               throw new Error(STOCK_INSUFFICIENT_MSG);
@@ -96,23 +84,11 @@ export async function createOrderForReseller(
             });
           }
 
-          // 4) Create order and order items (nested create)
-          const order = await tx.order.create({
-            data: {
-              resellerId,
-              storeId,
-              status: OrderStatus.PENDING,
-              totalAmount: new Prisma.Decimal(totalAmount),
-              items: {
-                create: resolvedItems.map((row) => ({
-                  variantId: row.variantId,
-                  quantity: row.quantity,
-                  unitPrice: new Prisma.Decimal(row.unitPrice),
-                  lineTotal: new Prisma.Decimal(row.lineTotal),
-                })),
-              },
-            },
-            include: ORDER_WITH_ITEMS_INCLUDE,
+          const order = await createPendingOrderWithItems(tx, {
+            resellerId,
+            storeId,
+            totalAmount,
+            resolvedItems,
           });
 
           logEvent("order.created", {
@@ -147,10 +123,7 @@ function isRetryableSerializableError(error: unknown) {
 
 export async function setOrderStatus(storeId: string, orderId: string, newStatus: OrderStatus) {
   return db.$transaction(async (tx) => {
-    const order = await tx.order.findFirst({
-      where: { id: orderId, storeId },
-      include: { items: true },
-    });
+    const order = await findOrderWithItemsByStore(tx, storeId, orderId);
 
     if (!order) {
       throw new Error("Pedido não encontrado.");
@@ -161,17 +134,14 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
     }
 
     if (newStatus === OrderStatus.CANCELLED) {
-      if (!CANCELLABLE_STATUSES.includes(order.status)) {
+      if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
         throw new Error(
           "Apenas pedidos pendentes ou em preparação podem ser cancelados.",
         );
       }
 
       for (const item of order.items) {
-        await tx.productVariant.updateMany({
-          where: { id: item.variantId, storeId },
-          data: { stockQuantity: { increment: item.quantity } },
-        });
+        await incrementVariantStock(tx, storeId, item.variantId, item.quantity);
         logEvent("stock.updated", {
           reason: "order_cancelled",
           orderId,
@@ -180,18 +150,12 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
         });
       }
 
-      const updatedCount = await tx.order.updateMany({
-        where: { id: orderId, storeId },
-        data: { status: OrderStatus.CANCELLED },
-      });
+      const updatedCount = await updateOrderStatusMany(tx, storeId, orderId, OrderStatus.CANCELLED);
       if (updatedCount.count === 0) {
         throw new Error("Pedido não encontrado.");
       }
 
-      const updated = await tx.order.findFirst({
-        where: { id: orderId, storeId },
-        include: ADMIN_ORDER_INCLUDE,
-      });
+      const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
       if (!updated) {
         throw new Error("Pedido não encontrado.");
       }
@@ -206,18 +170,12 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
       return updated;
     }
 
-    const updatedCount = await tx.order.updateMany({
-      where: { id: orderId, storeId },
-      data: { status: newStatus },
-    });
+    const updatedCount = await updateOrderStatusMany(tx, storeId, orderId, newStatus);
     if (updatedCount.count === 0) {
       throw new Error("Pedido não encontrado.");
     }
 
-    const updated = await tx.order.findFirst({
-      where: { id: orderId, storeId },
-      include: ADMIN_ORDER_INCLUDE,
-    });
+    const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
     if (!updated) {
       throw new Error("Pedido não encontrado.");
     }

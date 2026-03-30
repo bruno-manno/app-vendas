@@ -1,5 +1,9 @@
-import { OrderStatus } from "@prisma/client";
-import { db } from "@/server/db/client";
+import { computeResellerBalance } from "@/domain/balance";
+import {
+  findRecentOrdersForDashboard,
+  groupOrderTotalsByReseller,
+  groupPaymentTotalsByReseller,
+} from "@/server/repositories/adminDashboard.repository";
 import { aggregateTopProducts } from "@/server/repositories/order.repository";
 import { findResellersByName } from "@/server/repositories/user.repository";
 
@@ -8,38 +12,11 @@ const TOP_PRODUCTS_LIMIT = 5;
 const DUE_RESELLERS_LIMIT = 10;
 
 export async function getAdminDashboardSnapshot(storeId: string) {
-  const [recentOrders, resellers] = await Promise.all([
-    db.order.findMany({
-      where: { storeId },
-      take: RECENT_ORDERS_LIMIT,
-      orderBy: { createdAt: "desc" },
-      include: {
-        reseller: {
-          select: { id: true, name: true, email: true },
-        },
-        items: {
-          include: {
-            variant: {
-              include: { product: true },
-            },
-          },
-        },
-      },
-    }),
+  const [recentOrders, resellers, orderAgg, paymentAgg] = await Promise.all([
+    findRecentOrdersForDashboard(storeId, RECENT_ORDERS_LIMIT),
     findResellersByName(storeId),
-  ]);
-
-  const [orderAgg, paymentAgg] = await Promise.all([
-    db.order.groupBy({
-      by: ["resellerId"],
-      where: { storeId, status: { not: OrderStatus.CANCELLED } },
-      _sum: { totalAmount: true },
-    }),
-    db.payment.groupBy({
-      by: ["resellerId"],
-      where: { storeId },
-      _sum: { amount: true },
-    }),
+    groupOrderTotalsByReseller(storeId),
+    groupPaymentTotalsByReseller(storeId),
   ]);
 
   const orderByReseller = new Map(orderAgg.map((row) => [row.resellerId, Number(row._sum.totalAmount ?? 0)]));
@@ -52,9 +29,7 @@ export async function getAdminDashboardSnapshot(storeId: string) {
       id: r.id,
       name: r.name,
       email: r.email,
-      totalOrders,
-      totalPayments,
-      currentBalance: totalOrders - totalPayments,
+      ...computeResellerBalance(totalOrders, totalPayments),
     };
   });
 

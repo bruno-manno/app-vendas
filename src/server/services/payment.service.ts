@@ -1,6 +1,5 @@
-import { Prisma, UserRole } from "@prisma/client";
 import { logEvent } from "@/lib/logger";
-import { db } from "@/server/db/client";
+import { createPaymentRecord, findResellerInStoreForPayment } from "@/server/repositories/payment.repository";
 
 export type RegisterPaymentInput = {
   storeId: string;
@@ -10,25 +9,16 @@ export type RegisterPaymentInput = {
 };
 
 export async function registerPayment(input: RegisterPaymentInput) {
-  const reseller = await db.user.findFirst({
-    where: {
-      id: input.resellerId,
-      storeId: input.storeId,
-      role: UserRole.RESELLER,
-    },
-    select: { id: true },
-  });
+  const reseller = await findResellerInStoreForPayment(input.storeId, input.resellerId);
   if (!reseller) {
     throw new Error("Revendedora não encontrada para esta loja.");
   }
 
-  const payment = await db.payment.create({
-    data: {
-      storeId: input.storeId,
-      resellerId: input.resellerId,
-      amount: new Prisma.Decimal(input.amount),
-      note: input.note ?? undefined,
-    },
+  const payment = await createPaymentRecord({
+    storeId: input.storeId,
+    resellerId: input.resellerId,
+    amount: input.amount,
+    note: input.note,
   });
 
   logEvent("payment.registered", {

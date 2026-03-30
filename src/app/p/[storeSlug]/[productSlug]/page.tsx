@@ -8,8 +8,14 @@ import { formatPriceBRL } from "@/lib/format/price";
 import { ProductShareButton } from "@/components/public/ProductShareButton";
 import { getWhatsappNumberEnv } from "@/lib/env";
 import { isValidPublicSlug } from "@/lib/public/slug";
-import { db } from "@/server/db/client";
+import {
+  findPublicProductDetail,
+  findPublicProductMetadata,
+} from "@/server/repositories/product.repository";
+import { findStoreByPublicSlug, findStoreSummaryBySlug } from "@/server/repositories/store.repository";
 import { headers } from "next/headers";
+
+export const revalidate = 60;
 
 type Props = {
   params: Promise<{ storeSlug: string; productSlug: string }>;
@@ -51,10 +57,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     };
   }
 
-  const store = await db.store.findUnique({
-    where: { slug: storeSlug },
-    select: { id: true, name: true },
-  });
+  const store = await findStoreSummaryBySlug(storeSlug);
 
   if (!store) {
     return {
@@ -62,14 +65,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     };
   }
 
-  const product = await db.product.findFirst({
-    where: { slug: productSlug, isActive: true, storeId: store.id },
-    select: {
-      name: true,
-      description: true,
-      imageUrl: true,
-    },
-  });
+  const product = await findPublicProductMetadata(store.id, productSlug);
 
   if (!product) {
     return {
@@ -111,32 +107,11 @@ export default async function PublicProductPage({ params, searchParams }: Props)
   const query = await searchParams;
   if (!isValidPublicSlug(storeSlug) || !isValidPublicSlug(productSlug)) notFound();
 
-  const store = await db.store.findUnique({
-    where: { slug: storeSlug },
-    select: { id: true, name: true, slug: true },
-  });
+  const store = await findStoreByPublicSlug(storeSlug);
 
   if (!store) notFound();
 
-  const product = await db.product.findFirst({
-    where: { slug: productSlug, isActive: true, storeId: store.id },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      imageUrl: true,
-      slug: true,
-      variants: {
-        select: {
-          id: true,
-          size: true,
-          color: true,
-          stockQuantity: true,
-          resellerPrice: true,
-        },
-      },
-    },
-  });
+  const product = await findPublicProductDetail(store.id, productSlug);
 
   if (!product) notFound();
 

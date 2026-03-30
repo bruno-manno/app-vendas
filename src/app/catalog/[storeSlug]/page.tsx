@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { FloatingCartButton } from "@/components/public/FloatingCartButton";
 import { getWhatsappNumberEnv } from "@/lib/env";
 import { isValidPublicSlug } from "@/lib/public/slug";
-import { db } from "@/server/db/client";
+import { findPublicCatalogProductsByStoreId } from "@/server/repositories/product.repository";
+import { findStoreByPublicSlug } from "@/server/repositories/store.repository";
+
+export const revalidate = 60;
 
 type Props = {
   params: Promise<{ storeSlug: string }>;
@@ -17,33 +20,12 @@ export default async function PublicCatalogPage({ params }: Props) {
   const { storeSlug } = await params;
   if (!isValidPublicSlug(storeSlug)) notFound();
 
-  const store = await db.store.findUnique({
-    where: { slug: storeSlug },
-    select: { id: true, name: true, slug: true },
-  });
+  const store = await findStoreByPublicSlug(storeSlug);
 
   if (!store) notFound();
   const whatsappNumber = getWhatsappNumber();
 
-  const products = await db.product.findMany({
-    where: {
-      storeId: store.id,
-      isActive: true,
-    },
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      imageUrl: true,
-      variants: {
-        select: {
-          resellerPrice: true,
-          stockQuantity: true,
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const products = await findPublicCatalogProductsByStoreId(store.id);
 
   const inStockProducts: typeof products = [];
   const outOfStockProducts: typeof products = [];
