@@ -51,6 +51,8 @@ model Product {
   variants ProductVariant[]
 
   @@index([storeId])
+  @@index([storeId, isActive])
+  @@index([storeId, createdAt])
   @@unique([storeId, slug])
 }
 
@@ -75,21 +77,25 @@ model ProductVariant {
 }
 
 model Order {
-  id          String      @id @default(cuid())
-  resellerId  String
-  storeId     String?
-  status      OrderStatus @default(PENDING)
-  totalAmount Decimal     @db.Decimal(10, 2)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id               String      @id @default(cuid())
+  resellerId       String
+  storeId          String?
+  status           OrderStatus @default(PENDING)
+  totalAmount      Decimal     @db.Decimal(10, 2)
+  idempotencyKey   String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   store    Store?      @relation(fields: [storeId], references: [id])
   reseller User        @relation("ResellerOrders", fields: [resellerId], references: [id])
   items    OrderItem[]
 
   @@index([storeId])
+  @@index([storeId, status])
+  @@index([storeId, createdAt])
   @@index([resellerId, createdAt])
   @@index([createdAt])
+  @@unique([storeId, idempotencyKey])
 }
 
 model OrderItem {
@@ -108,19 +114,22 @@ model OrderItem {
 }
 
 model Payment {
-  id         String   @id @default(cuid())
-  resellerId String
-  storeId    String?
-  amount     Decimal  @db.Decimal(10, 2)
-  paidAt     DateTime @default(now())
-  note       String?
+  id               String   @id @default(cuid())
+  resellerId       String
+  storeId          String?
+  amount           Decimal  @db.Decimal(10, 2)
+  paidAt           DateTime @default(now())
+  note             String?
+  idempotencyKey   String?
 
   store    Store? @relation(fields: [storeId], references: [id])
   reseller User @relation(fields: [resellerId], references: [id])
 
   @@index([storeId])
+  @@index([storeId, resellerId])
   @@index([resellerId, paidAt])
   @@index([paidAt])
+  @@unique([storeId, idempotencyKey])
 }
 
 model Store {
