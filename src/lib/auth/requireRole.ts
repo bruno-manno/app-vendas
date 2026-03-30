@@ -1,4 +1,5 @@
 import { UserRole } from "@prisma/client";
+import { AppError } from "@/core/errors";
 import { getCurrentUser } from "@/lib/auth/session";
 
 /**
@@ -8,7 +9,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 export async function requireAuth() {
   const user = await getCurrentUser();
   if (!user) {
-    throw new Error("UNAUTHORIZED");
+    throw new AppError("UNAUTHORIZED", "Não autorizado.");
   }
   return user;
 }
@@ -16,7 +17,7 @@ export async function requireAuth() {
 export async function requireRole(role: UserRole) {
   const user = await requireAuth();
   if (user.role !== role) {
-    throw new Error("FORBIDDEN");
+    throw new AppError("FORBIDDEN", "Acesso negado.");
   }
   return user;
 }

@@ -18,7 +18,7 @@ export type RegisterPaymentInput = {
 export async function registerPayment(input: RegisterPaymentInput) {
   const reseller = await findResellerInStoreForPayment(input.storeId, input.resellerId);
   if (!reseller) {
-    throw new Error("Revendedora não encontrada para esta loja.");
+    throw new AppError("NOT_FOUND", "Revendedora não encontrada para esta loja.");
   }
 
   const { idempotencyKey } = input;

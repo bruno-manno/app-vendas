@@ -1,4 +1,5 @@
 import { OrderStatus } from "@prisma/client";
+import { AppError } from "@/core/errors";
 
 export const MAX_CREATE_ORDER_RETRIES = 3;
 
@@ -9,7 +10,7 @@ export const CANCELLABLE_ORDER_STATUSES: OrderStatus[] = [OrderStatus.PENDING, O
 
 export function assertOrderNotCancelled(status: OrderStatus) {
   if (status === OrderStatus.CANCELLED) {
-    throw new Error("Este pedido já foi cancelado.");
+    throw new AppError("CONFLICT", "Este pedido já foi cancelado.");
   }
 }
 
@@ -28,7 +29,7 @@ export function aggregateCheckoutLines(items: CheckoutLineInput[]): CheckoutLine
   const map = new Map<string, number>();
   for (const item of items) {
     if (item.quantity <= 0) {
-      throw new Error("Quantidade inválida.");
+      throw new AppError("BAD_REQUEST", "Quantidade inválida.");
     }
     map.set(item.variantId, (map.get(item.variantId) ?? 0) + item.quantity);
   }

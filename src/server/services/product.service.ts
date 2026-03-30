@@ -1,5 +1,6 @@
 import { unlink } from "fs/promises";
 import path from "path";
+import { AppError } from "@/core/errors";
 import {
   createProductWithVariants as createProductWithVariantsRepo,
   findCatalogProducts,
@@ -22,14 +23,14 @@ export async function createProductWithVariants(
   },
 ) {
   if (!input.variants.length) {
-    throw new Error("Adicione pelo menos uma variante.");
+    throw new AppError("BAD_REQUEST", "Adicione pelo menos uma variante.");
   }
 
   const seen = new Set<string>();
   for (const v of input.variants) {
     const key = `${v.size.trim().toLowerCase()}|${v.color.trim().toLowerCase()}`;
     if (seen.has(key)) {
-      throw new Error("Há variantes duplicadas (mesmo tamanho e cor).");
+      throw new AppError("BAD_REQUEST", "Há variantes duplicadas (mesmo tamanho e cor).");
     }
     seen.add(key);
   }
@@ -53,7 +54,7 @@ export async function updateProductById(
 export async function updateProductImage(storeId: string, productId: string, imageUrl: string) {
   const productBeforeUpdate = await findProductImageUrl(storeId, productId);
   if (!productBeforeUpdate) {
-    throw new Error("Produto não encontrado.");
+    throw new AppError("NOT_FOUND", "Produto não encontrado.");
   }
 
   const product = await setProductImageUrl(storeId, productId, imageUrl);

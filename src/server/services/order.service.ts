@@ -3,6 +3,7 @@
  * Optional `idempotencyKey`: unique per store+reseller; concurrent duplicates reconcile via P2002.
  */
 import { OrderStatus, Prisma } from "@prisma/client";
+import { AppError } from "@/core/errors";
 import { logEvent } from "@/lib/logger";
 import {
   aggregateCheckoutLines,
@@ -43,7 +44,7 @@ export async function createOrderForReseller(
   options?: CreateOrderOptions,
 ) {
   if (!items.length) {
-    throw new Error("O carrinho está vazio.");
+    throw new AppError("BAD_REQUEST", "O carrinho está vazio.");
   }
 
   const idempotencyKey = options?.idempotencyKey;
@@ -73,11 +74,11 @@ export async function createOrderForReseller(
           for (const item of aggregated) {
             const variant = await findVariantInStore(tx, storeId, item.variantId);
             if (!variant) {
-              throw new Error("Variante não encontrada.");
+              throw new AppError("NOT_FOUND", "Variante não encontrada.");
             }
 
             if (variant.stockQuantity < item.quantity) {
-              throw new Error(STOCK_INSUFFICIENT_MSG);
+              throw new AppError("CONFLICT", STOCK_INSUFFICIENT_MSG);
             }
 
             const updateResult = await decrementVariantStockIfSufficient(
@@ -88,7 +89,7 @@ export async function createOrderForReseller(
             );
 
             if (updateResult.count === 0) {
-              throw new Error(STOCK_INSUFFICIENT_MSG);
+              throw new AppError("CONFLICT", STOCK_INSUFFICIENT_MSG);
             }
 
             const unitPrice = Number(variant.resellerPrice);
@@ -155,7 +156,7 @@ export async function createOrderForReseller(
     }
   }
 
-  throw new Error("Não foi possível finalizar o pedido. Tente novamente.");
+  throw new AppError("CONFLICT", "Não foi possível finalizar o pedido. Tente novamente.");
 }
 
 function isRetryableSerializableError(error: unknown) {
@@ -170,14 +171,15 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
     const order = await findOrderWithItemsByStore(tx, storeId, orderId);
 
     if (!order) {
-      throw new Error("Pedido não encontrado.");
+      throw new AppError("NOT_FOUND", "Pedido não encontrado.");
     }
 
     assertOrderNotCancelled(order.status);
 
     if (newStatus === OrderStatus.CANCELLED) {
       if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
-        throw new Error(
+        throw new AppError(
+          "CONFLICT",
           "Apenas pedidos pendentes ou em preparação podem ser cancelados.",
         );
       }
@@ -194,12 +196,12 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
 
       const updatedCount = await updateOrderStatusMany(tx, storeId, orderId, OrderStatus.CANCELLED);
       if (updatedCount.count === 0) {
-        throw new Error("Pedido não encontrado.");
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
       }
 
       const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
       if (!updated) {
-        throw new Error("Pedido não encontrado.");
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
       }
 
       logEvent("order.status_changed", {
@@ -214,12 +216,12 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
 
     const updatedCount = await updateOrderStatusMany(tx, storeId, orderId, newStatus);
     if (updatedCount.count === 0) {
-      throw new Error("Pedido não encontrado.");
+      throw new AppError("NOT_FOUND", "Pedido não encontrado.");
     }
 
     const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
     if (!updated) {
-      throw new Error("Pedido não encontrado.");
+      throw new AppError("NOT_FOUND", "Pedido não encontrado.");
     }
 
     logEvent("order.status_changed", {

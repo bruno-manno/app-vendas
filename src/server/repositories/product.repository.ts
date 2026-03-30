@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { AppError } from "@/core/errors";
 import { slugify } from "@/lib/slug";
 import { db } from "@/server/db/client";
 
@@ -96,14 +97,14 @@ export async function updateProductById(
     data: input,
   });
   if (result.count === 0) {
-    throw new Error("Produto não encontrado.");
+    throw new AppError("NOT_FOUND", "Produto não encontrado.");
   }
 
   const product = await db.product.findFirst({
     where: { id: productId, storeId },
   });
   if (!product) {
-    throw new Error("Produto não encontrado.");
+    throw new AppError("NOT_FOUND", "Produto não encontrado.");
   }
   return product;
 }
@@ -121,13 +122,13 @@ export async function setProductImageUrl(storeId: string, productId: string, ima
     data: { imageUrl },
   });
   if (updateResult.count === 0) {
-    throw new Error("Produto não encontrado.");
+    throw new AppError("NOT_FOUND", "Produto não encontrado.");
   }
   const product = await db.product.findFirst({
     where: { id: productId, storeId },
   });
   if (!product) {
-    throw new Error("Produto não encontrado.");
+    throw new AppError("NOT_FOUND", "Produto não encontrado.");
   }
   return product;
 }
@@ -142,7 +143,7 @@ export async function findProductIdInStore(storeId: string, productId: string) {
 export async function upsertProductVariants(storeId: string, productId: string, variants: CreateVariantInput[]) {
   const product = await findProductIdInStore(storeId, productId);
   if (!product) {
-    throw new Error("Produto não encontrado.");
+    throw new AppError("NOT_FOUND", "Produto não encontrado.");
   }
 
   return db.$transaction(async (tx) => {
@@ -175,7 +176,7 @@ export async function upsertProductVariants(storeId: string, productId: string, 
       include: { variants: true },
     });
     if (!updatedProduct) {
-      throw new Error("Produto não encontrado.");
+      throw new AppError("NOT_FOUND", "Produto não encontrado.");
     }
     return updatedProduct;
   });

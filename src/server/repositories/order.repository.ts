@@ -67,7 +67,7 @@ export async function aggregateTopProducts(storeId: string, take: number) {
   const variantIds = rows.map((row) => row.variantId);
   const variants = variantIds.length
     ? await db.productVariant.findMany({
-        where: { id: { in: variantIds } },
+        where: { id: { in: variantIds }, storeId },
         select: {
           id: true,
           product: {

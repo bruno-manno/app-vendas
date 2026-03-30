@@ -1,8 +1,9 @@
 import type { SessionUser } from "@/lib/auth";
-import { getStoreId } from "@/lib/auth";
+import { assertSelfAccess, getActorStoreId } from "@/server/auth/permissions";
 import { getResellerBalance } from "@/server/services/balance.service";
 
 export async function getSelfBalance(user: SessionUser) {
-  const storeId = getStoreId(user);
+  assertSelfAccess(user, user.id);
+  const storeId = getActorStoreId(user);
   return getResellerBalance(storeId, user.id);
 }

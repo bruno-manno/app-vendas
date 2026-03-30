@@ -1,5 +1,5 @@
 import type { SessionUser } from "@/lib/auth";
-import { getStoreId } from "@/lib/auth";
+import { getActorStoreId } from "@/server/auth/permissions";
 import { parsePagination } from "@/server/http/pagination";
 import { getCatalogProducts } from "@/server/services/product.service";
 import { catalogQuerySchema } from "@/server/validation/schemas";
@@ -11,7 +11,7 @@ export async function listAuthenticatedCatalog(request: Request, user: SessionUs
     size: searchParams.get("size") ?? "",
     color: searchParams.get("color") ?? "",
   });
-  const storeId = getStoreId(user);
+  const storeId = getActorStoreId(user);
   const pagination = parsePagination(request.url);
   return getCatalogProducts({ storeId, name, size, color }, {
     skip: pagination.skip,
