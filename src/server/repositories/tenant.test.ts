@@ -7,8 +7,8 @@ describe("assertSameStore", () => {
     expect(() => assertSameStore("store_a", "store_a")).not.toThrow();
   });
 
-  it("allows null row store (legacy rows)", () => {
-    expect(() => assertSameStore("store_a", null)).not.toThrow();
+  it("throws when row store is null", () => {
+    expect(() => assertSameStore("store_a", null)).toThrow(AppError);
   });
 
   it("throws when row belongs to another tenant", () => {

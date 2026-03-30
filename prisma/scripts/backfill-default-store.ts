@@ -19,12 +19,7 @@ async function main() {
       where: { storeId: null },
       data: { storeId: store.id },
     }),
-    prisma.product.updateMany({
-      // Prisma schema defines `Product.storeId` as required, but the DB might still contain legacy NULLs.
-      // Cast to `unknown` to allow the backfill to run without failing type-check.
-      where: { storeId: null as unknown as string },
-      data: { storeId: store.id },
-    }),
+    prisma.$executeRaw`UPDATE "Product" SET "storeId" = ${store.id} WHERE "storeId" IS NULL`,
     prisma.productVariant.updateMany({
       where: { storeId: null },
       data: { storeId: store.id },
@@ -41,7 +36,9 @@ async function main() {
 
   const [nullUsers, nullProducts, nullVariants, nullOrders, nullPayments] = await Promise.all([
     prisma.user.count({ where: { storeId: null } }),
-    prisma.product.count({ where: { storeId: null as unknown as string } }),
+    prisma
+      .$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*)::bigint AS count FROM "Product" WHERE "storeId" IS NULL`
+      .then((rows) => Number(rows[0]?.count ?? 0)),
     prisma.productVariant.count({ where: { storeId: null } }),
     prisma.order.count({ where: { storeId: null } }),
     prisma.payment.count({ where: { storeId: null } }),
@@ -55,7 +52,7 @@ async function main() {
     defaultStore: store,
     updated: {
       users: users.count,
-      products: products.count,
+      products: Number(products),
       variants: variants.count,
       orders: orders.count,
       payments: payments.count,

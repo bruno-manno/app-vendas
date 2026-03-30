@@ -1,4 +1,5 @@
 import { assertPositiveStockAdjustmentQuantity } from "@/domain/stock";
+import { AppError } from "@/core/errors";
 import { logEvent } from "@/lib/logger";
 import { db } from "@/server/db/client";
 import {
@@ -21,17 +22,17 @@ export async function adjustVariantStock(
     const variant = await findVariantInStore(tx, storeId, variantId);
 
     if (!variant) {
-      throw new Error("Variante não encontrada.");
+      throw new AppError("NOT_FOUND", "Variante não encontrada.");
     }
 
     if (action === "increase") {
       const updatedCount = await incrementVariantStock(tx, storeId, variantId, quantity);
       if (updatedCount.count === 0) {
-        throw new Error("Variante não encontrada.");
+        throw new AppError("NOT_FOUND", "Variante não encontrada.");
       }
       const updated = await findVariantInStore(tx, storeId, variantId);
       if (!updated) {
-        throw new Error("Variante não encontrada.");
+        throw new AppError("NOT_FOUND", "Variante não encontrada.");
       }
       logEvent("stock.updated", {
         variantId,
@@ -45,12 +46,12 @@ export async function adjustVariantStock(
     const updateResult = await decrementVariantStockIfSufficient(tx, storeId, variantId, quantity);
 
     if (updateResult.count === 0) {
-      throw new Error("Estoque insuficiente para este ajuste.");
+      throw new AppError("CONFLICT", "Estoque insuficiente para este ajuste.");
     }
 
     const updated = await findVariantInStore(tx, storeId, variantId);
     if (!updated) {
-      throw new Error("Variante não encontrada.");
+      throw new AppError("NOT_FOUND", "Variante não encontrada.");
     }
     logEvent("stock.updated", {
       variantId,
