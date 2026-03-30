@@ -188,35 +188,16 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
       - `npm run prisma:migrate -- --name add_store_product_slugs`
 5. Seed demo data: `npm run prisma:seed`
 6. Start app: `npm run dev`
-7. Run full checks before merge: `npm run check`
+7. Before merge: `npm run check` (lint, typecheck, tests, build)
 
-## Mobile app (Capacitor, Android first)
+## Mobile (Capacitor, Android)
 
-This repository now uses Capacitor instead of PWA service workers.
+- **Local:** `npm run dev:android` (adb reverse + Next), then run the app from Android Studio. WebView loads `http://127.0.0.1:3000` by default (`capacitor.config.ts`).
+- **Production URL:** set `CAPACITOR_DEV_SERVER_URL` when running `npx cap sync android`, then `npm run cap:sync:android` and open with `npm run cap:open:android`.
+- **Config:** `appId` `com.appvendas.mobile`, offline fallback `public/mobile-connection-error.html`.
+- **Runtime:** native detection in `src/lib/mobile/client.ts`, external links via system browser, client errors to `POST /api/client-logs` (`MobileRuntimeBootstrap`).
 
-1. Set mobile server URL for build/sync commands:
-   - PowerShell: `$env:CAPACITOR_SERVER_URL="https://your-production-domain.com"`
-2. Sync Android project:
-   - `npm run cap:sync:android`
-3. Open Android Studio:
-   - `npm run cap:open:android`
-4. Build and run debug app from Android Studio.
-
-Capacitor configuration:
-- `appId`: `com.appvendas.mobile`
-- `appName`: `App Vendas`
-- remote URL strategy (`server.url`) with HTTPS-only policy.
-- fallback page for connectivity errors: `public/mobile-connection-error.html`
-
-Mobile runtime additions:
-- Capacitor detection (`window.Capacitor` / native platform) in `src/lib/mobile/client.ts`.
-- External links (e.g. WhatsApp) are opened via system browser on mobile app.
-- Mobile WebView diagnostics bootstrap posts client-side errors to `POST /api/client-logs`.
-
-Demo users (from seed):
-
-- Admin: `admin@appvendas.com` / `admin123`
-- Reseller: `reseller@appvendas.com` / `reseller123`
+Seeded demo logins: `admin@appvendas.com` / `admin123`, `reseller@appvendas.com` / `reseller123`.
 
 ## Multi-tenant test guide
 
@@ -247,14 +228,6 @@ Demo users (from seed):
    - Create a second store/user manually in DB.
    - Confirm cross-store visibility does not occur in product, order, payment, and balance flows.
 
-## Validation executed
-
-- `npm run lint`
-- `npm run typecheck`
-- `npm run test`
-- `npm run build`
-- `npm run check`
-
 ## Deploy (Vercel + Railway)
 
 1. Create PostgreSQL on Railway (or any managed Postgres).
@@ -267,9 +240,8 @@ Demo users (from seed):
 
 For Railway (app + DB), use the same `DATABASE_URL` / `JWT_SECRET` and run generate + migrate in the deployment pipeline.
 
-## iOS phase 2 checklist
+## iOS (phase 2, macOS)
 
-1. Add iOS platform on macOS: `npx cap add ios`.
-2. Set `CAPACITOR_SERVER_URL` and run `npx cap sync ios`.
-3. Validate login/session persistence, upload flows, and external link behavior.
-4. Validate App Store privacy manifest and release signing requirements.
+1. `npx cap add ios`
+2. Set `CAPACITOR_DEV_SERVER_URL` (or edit `capacitor.config.ts`) and `npx cap sync ios`
+3. Validate sessions, uploads, external links, privacy manifest, and signing

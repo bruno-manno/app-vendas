@@ -1,12 +1,9 @@
 # Security Notes
 
-## Resolved dependency advisory path
+## Dependency audits
 
-- Advisory: `GHSA-5c6j-r48x-rmvq` (`serialize-javascript`).
-- Previous vulnerable chain: `next-pwa` -> `workbox-webpack-plugin` -> `workbox-build` -> `rollup-plugin-terser` -> `serialize-javascript`.
-- Mitigation applied: removed `next-pwa` entirely and migrated mobile delivery to Capacitor remote WebView.
+- Run `npm audit --audit-level=high` regularly; CI should keep audits enabled for high-severity issues.
 
-## Current status
+## Mobile delivery
 
-- `npm audit --audit-level=high` returns zero vulnerabilities after dependency cleanup.
-- CI dependency audit remains enabled.
+- The Android shell uses **Capacitor** with a remote WebView URL (`capacitor.config.ts`). There is **no** service-worker / Workbox layer in this app.

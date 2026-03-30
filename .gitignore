@@ -23,10 +23,6 @@
 # uploaded product images (local dev)
 public/uploads/*
 
-# generated PWA assets
-public/sw.js
-public/workbox-*.js
-
 # misc
 .DS_Store
 *.pem
