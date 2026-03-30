@@ -95,7 +95,7 @@ model Order {
   @@index([storeId, createdAt])
   @@index([resellerId, createdAt])
   @@index([createdAt])
-  @@unique([storeId, idempotencyKey])
+  @@unique([storeId, resellerId, idempotencyKey])
 }
 
 model OrderItem {
@@ -129,7 +129,7 @@ model Payment {
   @@index([storeId, resellerId])
   @@index([resellerId, paidAt])
   @@index([paidAt])
-  @@unique([storeId, idempotencyKey])
+  @@unique([storeId, resellerId, idempotencyKey])
 }
 
 model Store {

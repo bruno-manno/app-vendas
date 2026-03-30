@@ -12,9 +12,13 @@ export async function findResellerInStoreForPayment(storeId: string, resellerId:
   });
 }
 
-export async function findPaymentByIdempotencyKey(storeId: string, idempotencyKey: string) {
+export async function findPaymentByIdempotencyKey(
+  storeId: string,
+  resellerId: string,
+  idempotencyKey: string,
+) {
   return db.payment.findFirst({
-    where: { storeId, idempotencyKey },
+    where: { storeId, resellerId, idempotencyKey },
   });
 }
 

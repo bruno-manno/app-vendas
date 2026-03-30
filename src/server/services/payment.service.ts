@@ -23,7 +23,11 @@ export async function registerPayment(input: RegisterPaymentInput) {
 
   const { idempotencyKey } = input;
   if (idempotencyKey) {
-    const existing = await findPaymentByIdempotencyKey(input.storeId, idempotencyKey);
+    const existing = await findPaymentByIdempotencyKey(
+      input.storeId,
+      input.resellerId,
+      idempotencyKey,
+    );
     if (existing) {
       if (Number(existing.amount) !== input.amount) {
         throw new AppError(
@@ -58,7 +62,11 @@ export async function registerPayment(input: RegisterPaymentInput) {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      const replay = await findPaymentByIdempotencyKey(input.storeId, idempotencyKey);
+      const replay = await findPaymentByIdempotencyKey(
+        input.storeId,
+        input.resellerId,
+        idempotencyKey,
+      );
       if (replay) {
         if (Number(replay.amount) !== input.amount) {
           throw new AppError(
