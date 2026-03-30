@@ -1,11 +1,22 @@
+import { readEnvFlag } from "@/lib/feature-flags";
+
 type Bucket = {
   count: number;
   resetAt: number;
 };
 
 const buckets = new Map<string, Bucket>();
-const WINDOW_MS = 60_000;
-const LIMIT_PER_WINDOW = 120;
+
+function readPositiveInt(value: string | undefined, fallback: number) {
+  const n = value ? Number.parseInt(value, 10) : Number.NaN;
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/** Overridable via env for stricter limits before Redis/Upstash is introduced. */
+const WINDOW_MS = readPositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 60_000);
+const LIMIT_PER_WINDOW = readEnvFlag("RATE_LIMIT_STRICT")
+  ? Math.min(60, readPositiveInt(process.env.RATE_LIMIT_MAX, 120))
+  : readPositiveInt(process.env.RATE_LIMIT_MAX, 120);
 
 function clientIpFromRequest(request: Request) {
   const xff = request.headers.get("x-forwarded-for");

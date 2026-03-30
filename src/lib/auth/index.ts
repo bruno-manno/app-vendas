@@ -1,4 +1,4 @@
-export type { AuthPayload } from "./session";
+export type { AuthPayload, SessionUser } from "./session";
 export {
   AUTH_COOKIE,
   signAuthToken,

@@ -13,6 +13,15 @@ export type AuthPayload = {
   email: string;
 };
 
+/** Shape returned by `getCurrentUser()` (JWT-backed session row). */
+export type SessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  storeId: string | null;
+};
+
 export function signAuthToken(payload: AuthPayload) {
   return jwt.sign(payload, getJwtSecret(), {
     expiresIn: "7d",
@@ -47,7 +56,7 @@ export async function clearAuthCookie() {
   cookieStore.delete(AUTH_COOKIE);
 }
 
-export async function getCurrentUser() {
+export async function getCurrentUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(AUTH_COOKIE)?.value;
   if (!token) return null;

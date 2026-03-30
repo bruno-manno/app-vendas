@@ -1,8 +1,7 @@
-import { paginationQuerySchema } from "@/server/validation/schemas";
+import type { PaginationMeta } from "@/server/dto/api";
+import { paginationQuerySchema } from "@/server/validation/pagination";
 
-export type PaginationParams = {
-  page: number;
-  limit: number;
+export type PaginationParams = PaginationMeta & {
   skip: number;
 };
 

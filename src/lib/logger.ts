@@ -33,6 +33,18 @@ function writeLog(level: LogLevel, event: string, payload: Record<string, unknow
   }
 }
 
+export function getRequestIdFromHeaders(request: Request): string | undefined {
+  const a = request.headers.get("x-request-id")?.trim();
+  if (a) return a;
+  const b = request.headers.get("x-correlation-id")?.trim();
+  return b || undefined;
+}
+
+export function withRequestLogPayload(request: Request, payload: Record<string, unknown> = {}) {
+  const requestId = getRequestIdFromHeaders(request);
+  return requestId ? { ...payload, requestId } : payload;
+}
+
 export function logEvent(event: string, payload: Record<string, unknown> = {}): void {
   writeLog("info", event, payload);
 }
