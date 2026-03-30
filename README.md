@@ -180,13 +180,14 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
    - Optional for public product CTA: `NEXT_PUBLIC_WHATSAPP_NUMBER` (or server-only `WHATSAPP_NUMBER`)
 3. Generate Prisma client: `npm run prisma:generate`
 4. Run Prisma migrations:
-   - Fresh DB: `npm run prisma:migrate -- --name init`
+  - Fresh DB: `npm run prisma:migrate -- --name init`
    - Existing DB with old schema: apply multi-tenant migration and backfill:
      - `npm run prisma:migrate -- --name store_phase_a`
      - `npm run prisma:backfill-default-store`
    - Slug/public-catalog migration:
       - `npm run prisma:migrate -- --name add_store_product_slugs`
-5. Seed demo data: `npm run prisma:seed`
+5. Seed demo data: `ALLOW_DEMO_SEED=1 npm run prisma:seed`
+   - Optional overrides: `SEED_ADMIN_PASSWORD`, `SEED_RESELLER_PASSWORD`
 6. Start app: `npm run dev`
 7. Before merge: `npm run check` (lint, typecheck, tests, build)
 
@@ -197,7 +198,8 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 - **Config:** `appId` `com.appvendas.mobile`, offline fallback `public/mobile-connection-error.html`.
 - **Runtime:** native detection in `src/lib/mobile/client.ts`, external links via system browser, client errors to `POST /api/client-logs` (`MobileRuntimeBootstrap`).
 
-Seeded demo logins: `admin@appvendas.com` / `admin123`, `reseller@appvendas.com` / `reseller123`.
+Seeded demo users are created only with `ALLOW_DEMO_SEED=1`. Passwords are generated unless
+`SEED_ADMIN_PASSWORD` / `SEED_RESELLER_PASSWORD` are explicitly provided.
 
 ## Multi-tenant test guide
 
@@ -235,8 +237,8 @@ Seeded demo logins: `admin@appvendas.com` / `admin123`, `reseller@appvendas.com`
    - `DATABASE_URL`
    - `JWT_SECRET`
 3. Build: `npm run prisma:generate && npm run build`
-4. First deploy: run migrations, e.g. `npm run prisma:migrate -- --name init`
-5. Optional: `npm run prisma:seed` for demo data (non-production only).
+4. First deploy: run migrations with `npm run prisma:migrate:deploy`
+5. Optional (non-production only): `ALLOW_DEMO_SEED=1 npm run prisma:seed`
 
 For Railway (app + DB), use the same `DATABASE_URL` / `JWT_SECRET` and run generate + migrate in the deployment pipeline.
 

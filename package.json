@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
-    "format:check": "eslint . --max-warnings=0",
+    "format:check": "npm run lint",
     "check": "npm run prisma:validate && npm run lint && npm run typecheck && npm run test && npm run build",
     "cap:sync": "npx cap sync",
     "cap:sync:android": "npx cap sync android",
@@ -24,6 +24,7 @@
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
     "prisma:backfill-default-store": "tsx prisma/scripts/backfill-default-store.ts"
   },
