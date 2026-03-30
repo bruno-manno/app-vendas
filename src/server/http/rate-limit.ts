@@ -17,17 +17,24 @@ const WINDOW_MS = readPositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 60_000);
 const LIMIT_PER_WINDOW = readEnvFlag("RATE_LIMIT_STRICT")
   ? Math.min(60, readPositiveInt(process.env.RATE_LIMIT_MAX, 120))
   : readPositiveInt(process.env.RATE_LIMIT_MAX, 120);
+const TRUST_PROXY_HEADERS = readEnvFlag("TRUST_PROXY_HEADERS");
 
 function clientIpFromRequest(request: Request) {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]?.trim() ?? "unknown";
-  return request.headers.get("x-real-ip") ?? "unknown";
+  if (TRUST_PROXY_HEADERS) {
+    const xff = request.headers.get("x-forwarded-for");
+    if (xff) return xff.split(",")[0]?.trim() ?? "unknown";
+    return request.headers.get("x-real-ip") ?? "unknown";
+  }
+  return "direct-client";
 }
 
-export function checkRateLimit(request: Request, options?: { keyPrefix?: string }) {
+export function checkRateLimit(
+  request: Request,
+  options?: { keyPrefix?: string; keySuffix?: string },
+) {
   const now = Date.now();
   const ip = clientIpFromRequest(request);
-  const key = `${options?.keyPrefix ?? "api"}:${ip}:${request.method}:${new URL(request.url).pathname}`;
+  const key = `${options?.keyPrefix ?? "api"}:${ip}:${request.method}:${new URL(request.url).pathname}:${options?.keySuffix ?? "-"}`;
   const current = buckets.get(key);
 
   if (!current || now > current.resetAt) {
@@ -40,4 +47,8 @@ export function checkRateLimit(request: Request, options?: { keyPrefix?: string 
     return { allowed: false, remaining: 0 };
   }
   return { allowed: true, remaining: LIMIT_PER_WINDOW - current.count };
+}
+
+export function __resetRateLimitForTests() {
+  buckets.clear();
 }

@@ -1,10 +1,15 @@
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { PrismaClient, UserRole } from "@prisma/client";
 import { slugify } from "../src/lib/slug";
 
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.ALLOW_DEMO_SEED !== "1") {
+    throw new Error("Refusing to seed demo users. Set ALLOW_DEMO_SEED=1 for local/dev.");
+  }
+
   const defaultStoreName = "Loja padrão";
   const defaultStoreSlug = slugify(defaultStoreName, "loja-padrao");
 
@@ -14,8 +19,11 @@ async function main() {
     create: { name: defaultStoreName, slug: defaultStoreSlug },
   });
 
-  const adminPassword = await bcrypt.hash("admin123", 10);
-  const resellerPassword = await bcrypt.hash("reseller123", 10);
+  const adminPasswordPlain = process.env.SEED_ADMIN_PASSWORD ?? crypto.randomBytes(9).toString("base64url");
+  const resellerPasswordPlain =
+    process.env.SEED_RESELLER_PASSWORD ?? crypto.randomBytes(9).toString("base64url");
+  const adminPassword = await bcrypt.hash(adminPasswordPlain, 10);
+  const resellerPassword = await bcrypt.hash(resellerPasswordPlain, 10);
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@appvendas.com" },
@@ -64,6 +72,8 @@ async function main() {
     adminId: admin.id,
     resellerId: reseller.id,
     productId: product.id,
+    adminPassword: adminPasswordPlain,
+    resellerPassword: resellerPasswordPlain,
   });
 }
 

@@ -1,6 +1,7 @@
-import { mapAuthError } from "@/lib/api";
+import { applyRequestIdHeader, mapRouteError } from "@/lib/api";
 import { requireAdmin, requireReseller } from "@/lib/auth";
 import { fail } from "@/lib/api";
+import { logWarn, withRequestLogPayload } from "@/lib/logger";
 import { checkRateLimit } from "@/server/http/rate-limit";
 
 type RouteContext = { params: Promise<Record<string, string>> };
@@ -41,12 +42,22 @@ export function withAdminRoute(handler: AdminHandler) {
       }
       const rate = checkRateLimit(request, { keyPrefix: "admin" });
       if (!rate.allowed) {
-        return fail("Muitas requisições. Tente novamente em instantes.", 429, "TOO_MANY_REQUESTS");
+        logWarn(
+          "rate_limit.blocked",
+          withRequestLogPayload(request, {
+            scope: "admin",
+            path: new URL(request.url).pathname,
+          }),
+        );
+        return applyRequestIdHeader(
+          fail("Muitas requisições. Tente novamente em instantes.", 429, "TOO_MANY_REQUESTS"),
+          request,
+        );
       }
       const user = await requireAdmin();
-      return await handler(request, context, user);
+      return applyRequestIdHeader(await handler(request, context, user), request);
     } catch (error) {
-      return mapAuthError(error, request);
+      return mapRouteError(error, { request });
     }
   };
 }
@@ -59,12 +70,22 @@ export function withResellerRoute(handler: ResellerHandler) {
       }
       const rate = checkRateLimit(request, { keyPrefix: "reseller" });
       if (!rate.allowed) {
-        return fail("Muitas requisições. Tente novamente em instantes.", 429, "TOO_MANY_REQUESTS");
+        logWarn(
+          "rate_limit.blocked",
+          withRequestLogPayload(request, {
+            scope: "reseller",
+            path: new URL(request.url).pathname,
+          }),
+        );
+        return applyRequestIdHeader(
+          fail("Muitas requisições. Tente novamente em instantes.", 429, "TOO_MANY_REQUESTS"),
+          request,
+        );
       }
       const user = await requireReseller();
-      return await handler(request, context, user);
+      return applyRequestIdHeader(await handler(request, context, user), request);
     } catch (error) {
-      return mapAuthError(error, request);
+      return mapRouteError(error, { request });
     }
   };
 }

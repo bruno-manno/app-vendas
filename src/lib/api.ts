@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { AppError, isAppError } from "@/core/errors";
+import { getRequestIdFromHeaders } from "@/lib/logger";
 
 type ErrorDetails = unknown;
 
@@ -25,7 +26,7 @@ export function fail(
   code?: string,
   meta?: { path?: string; details?: ErrorDetails },
 ) {
-  return NextResponse.json(
+  const response = NextResponse.json(
     {
       timestamp: new Date().toISOString(),
       status,
@@ -38,18 +39,33 @@ export function fail(
     },
     { status },
   );
+  return response;
+}
+
+export function applyRequestIdHeader(response: Response, request?: Request) {
+  if (!request) return response;
+  const requestId = getRequestIdFromHeaders(request);
+  if (requestId) {
+    response.headers.set("x-request-id", requestId);
+  }
+  return response;
 }
 
 export function mapAuthError(error: unknown, request?: Request) {
   const path = request ? new URL(request.url).pathname : undefined;
   if (error instanceof Error) {
-    if (error.message === "UNAUTHORIZED") return fail("Não autorizado", 401, "UNAUTHORIZED", { path });
-    if (error.message === "FORBIDDEN") return fail("Acesso negado", 403, "FORBIDDEN", { path });
+    if (error.message === "UNAUTHORIZED")
+      return applyRequestIdHeader(fail("Não autorizado", 401, "UNAUTHORIZED", { path }), request);
+    if (error.message === "FORBIDDEN")
+      return applyRequestIdHeader(fail("Acesso negado", 403, "FORBIDDEN", { path }), request);
   }
   if (isAppError(error)) {
-    return fail(error.expose ? error.message : "Erro inesperado", error.status, error.code, { path });
+    return applyRequestIdHeader(
+      fail(error.expose ? error.message : "Erro inesperado", error.status, error.code, { path }),
+      request,
+    );
   }
-  return fail("Erro inesperado", 500, "INTERNAL_ERROR", { path });
+  return applyRequestIdHeader(fail("Erro inesperado", 500, "INTERNAL_ERROR", { path }), request);
 }
 
 type RouteErrorOptions = {
@@ -72,18 +88,24 @@ export function mapRouteError(error: unknown, options: RouteErrorOptions = {}) {
 
   if (error instanceof ZodError) {
     const message = zodMessage ? zodMessage(error) : "Dados inválidos.";
-    return fail(message, validationStatus, "BAD_REQUEST", { path, details: error.issues });
+    return applyRequestIdHeader(
+      fail(message, validationStatus, "BAD_REQUEST", { path, details: error.issues }),
+      request,
+    );
   }
   if (isAppError(error)) {
-    return fail(error.expose ? error.message : fallbackMessage, error.status, error.code, { path });
+    return applyRequestIdHeader(
+      fail(error.expose ? error.message : fallbackMessage, error.status, error.code, { path }),
+      request,
+    );
   }
   if (error instanceof Error) {
     if (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN") {
       return mapAuthError(error, request);
     }
-    return fail(fallbackMessage, domainStatus, "BAD_REQUEST", { path });
+    return applyRequestIdHeader(fail(fallbackMessage, domainStatus, "BAD_REQUEST", { path }), request);
   }
-  return fail(fallbackMessage, 500, "INTERNAL_ERROR", { path });
+  return applyRequestIdHeader(fail(fallbackMessage, 500, "INTERNAL_ERROR", { path }), request);
 }
 
 export function internalError(fallbackMessage = "Erro interno do servidor") {

@@ -7,6 +7,7 @@ import { setAuthCookie, verifyPassword } from "@/lib/auth";
 import { logError, withRequestLogPayload } from "@/lib/logger";
 import { AppError } from "@/core/errors";
 import { parseJsonBody } from "@/server/validation/request";
+import { checkRateLimit } from "@/server/http/rate-limit";
 import { loginSchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
@@ -36,6 +37,13 @@ export async function handleLoginPost(request: Request) {
   try {
     const json = await parseJsonBody(request);
     const body = loginSchema.parse(json);
+    const rate = checkRateLimit(request, {
+      keyPrefix: "auth-login",
+      keySuffix: body.email.toLowerCase(),
+    });
+    if (!rate.allowed) {
+      return fail("Muitas tentativas de login. Tente novamente em instantes.", 429, "TOO_MANY_REQUESTS");
+    }
     const user = await db.user.findUnique({
       where: { email: body.email },
     });

@@ -42,7 +42,12 @@ export function getRequestIdFromHeaders(request: Request): string | undefined {
 
 export function withRequestLogPayload(request: Request, payload: Record<string, unknown> = {}) {
   const requestId = getRequestIdFromHeaders(request);
-  return requestId ? { ...payload, requestId } : payload;
+  const requestMeta: Record<string, unknown> = {
+    method: request.method,
+    path: new URL(request.url).pathname,
+    ...payload,
+  };
+  return requestId ? { ...requestMeta, requestId } : requestMeta;
 }
 
 export function logEvent(event: string, payload: Record<string, unknown> = {}): void {

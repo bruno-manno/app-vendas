@@ -53,25 +53,51 @@ function expectedRoleForPath(pathname: string): Role | null {
 }
 
 export function middleware(request: NextRequest) {
+  const requestId = request.headers.get("x-request-id") ?? request.headers.get("x-correlation-id") ?? crypto.randomUUID();
+  const forwardedHeaders = new Headers(request.headers);
+  forwardedHeaders.set("x-request-id", requestId);
+
   const expectedRole = expectedRoleForPath(request.nextUrl.pathname);
   if (!expectedRole) {
-    const response = NextResponse.next();
+    const response = NextResponse.next({
+      request: {
+        headers: forwardedHeaders,
+      },
+    });
+    response.headers.set("x-request-id", requestId);
     applySecurityHeaders(response);
     return response;
   }
 
   const token = request.cookies.get(AUTH_COOKIE)?.value;
-  if (!token) return unauthorized();
+  if (!token) {
+    const response = unauthorized();
+    response.headers.set("x-request-id", requestId);
+    return response;
+  }
 
   const payload = verifyToken(token);
-  if (!payload?.role) return unauthorized();
+  if (!payload?.role) {
+    const response = unauthorized();
+    response.headers.set("x-request-id", requestId);
+    return response;
+  }
 
-  if (payload.role !== expectedRole) return forbidden();
-  const response = NextResponse.next();
+  if (payload.role !== expectedRole) {
+    const response = forbidden();
+    response.headers.set("x-request-id", requestId);
+    return response;
+  }
+  const response = NextResponse.next({
+    request: {
+      headers: forwardedHeaders,
+    },
+  });
+  response.headers.set("x-request-id", requestId);
   applySecurityHeaders(response);
   return response;
 }
 
 export const config = {
-  matcher: ["/api/admin/:path*", "/api/reseller/:path*"],
+  matcher: ["/api/:path*"],
 };
