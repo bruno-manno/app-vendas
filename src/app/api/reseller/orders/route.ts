@@ -1,5 +1,5 @@
 import { mapRouteError, ok } from "@/lib/api";
-import { withResellerRoute } from "@/lib/api/withRole";
+import { withResellerRoute } from "@/server/http/withRole";
 import {
   listResellerOrders,
   postResellerCheckout,

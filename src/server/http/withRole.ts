@@ -1,6 +1,5 @@
-import { applyRequestIdHeader, mapRouteError } from "@/lib/api";
+import { applyRequestIdHeader, fail, mapRouteError } from "@/lib/api";
 import { requireAdmin, requireReseller } from "@/lib/auth";
-import { fail } from "@/lib/api";
 import { logWarn, withRequestLogPayload } from "@/lib/logger";
 import { checkRateLimit } from "@/server/http/rate-limit";
 

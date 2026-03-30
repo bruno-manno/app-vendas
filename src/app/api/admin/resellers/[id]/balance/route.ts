@@ -1,5 +1,5 @@
 import { ok } from "@/lib/api";
-import { withAdminRoute } from "@/lib/api/withRole";
+import { withAdminRoute } from "@/server/http/withRole";
 import {
   getAdminResellerBalance,
   parseResellerIdParams,

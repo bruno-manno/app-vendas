@@ -1,5 +1,5 @@
 import { mapRouteError, ok } from "@/lib/api";
-import { withAdminRoute } from "@/lib/api/withRole";
+import { withAdminRoute } from "@/server/http/withRole";
 import { adminRegisterPayment } from "@/server/controllers/admin/payments.controller";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 

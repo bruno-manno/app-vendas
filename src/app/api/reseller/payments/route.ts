@@ -1,5 +1,5 @@
 import { ok } from "@/lib/api";
-import { withResellerRoute } from "@/lib/api/withRole";
+import { withResellerRoute } from "@/server/http/withRole";
 import { listSelfPayments } from "@/server/controllers/reseller/payments.controller";
 
 export const GET = withResellerRoute(async (request, _context, user) => {

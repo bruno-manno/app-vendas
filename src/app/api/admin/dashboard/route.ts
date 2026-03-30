@@ -1,5 +1,5 @@
 import { ok } from "@/lib/api";
-import { withAdminRoute } from "@/lib/api/withRole";
+import { withAdminRoute } from "@/server/http/withRole";
 import { getAdminDashboardForUser } from "@/server/controllers/admin/dashboard.controller";
 
 export const GET = withAdminRoute(async (_request, _context, user) => {

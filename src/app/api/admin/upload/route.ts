@@ -1,7 +1,7 @@
 import { mkdir, readdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { fail, mapRouteError, ok } from "@/lib/api";
-import { withAdminRoute } from "@/lib/api/withRole";
+import { withAdminRoute } from "@/server/http/withRole";
 import { getStoreId } from "@/lib/auth";
 import { slugify } from "@/lib/slug";
 
