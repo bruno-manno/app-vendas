@@ -1,12 +1,12 @@
 import { ok } from "@/lib/api";
 import { withAdminRoute } from "@/lib/api/withRole";
-import { getStoreId } from "@/lib/auth";
-import { getResellerBalance } from "@/server/services/balance.service";
-import { idParamSchema } from "@/server/validation/schemas";
+import {
+  getAdminResellerBalance,
+  parseResellerIdParams,
+} from "@/server/controllers/admin/resellers.controller";
 
 export const GET = withAdminRoute(async (_request, context, user) => {
-  const { id } = idParamSchema.parse(await context.params);
-  const storeId = getStoreId(user);
-  const balance = await getResellerBalance(storeId, id);
+  const { id } = parseResellerIdParams(await context.params);
+  const balance = await getAdminResellerBalance(id, user);
   return ok(balance);
 });

@@ -1,0 +1,20 @@
+import type { SessionUser } from "@/lib/auth";
+import { getStoreId } from "@/lib/auth";
+import { parsePagination } from "@/server/http/pagination";
+import { getCatalogProducts } from "@/server/services/product.service";
+import { catalogQuerySchema } from "@/server/validation/schemas";
+
+export async function listAuthenticatedCatalog(request: Request, user: SessionUser) {
+  const { searchParams } = new URL(request.url);
+  const { name, size, color } = catalogQuerySchema.parse({
+    name: searchParams.get("name") ?? "",
+    size: searchParams.get("size") ?? "",
+    color: searchParams.get("color") ?? "",
+  });
+  const storeId = getStoreId(user);
+  const pagination = parsePagination(request.url);
+  return getCatalogProducts({ storeId, name, size, color }, {
+    skip: pagination.skip,
+    take: pagination.limit,
+  });
+}
