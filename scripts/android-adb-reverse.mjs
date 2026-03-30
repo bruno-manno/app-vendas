@@ -65,6 +65,32 @@ if (!sdk || !existsSync(adb)) {
   process.exit(1);
 }
 
+if (process.env.SKIP_ADB_REVERSE === "1" || process.env.SKIP_ADB_REVERSE === "true") {
+  console.warn("[android-adb-reverse] SKIP_ADB_REVERSE set — not running adb reverse.");
+  process.exit(0);
+}
+
+function hasConnectedDevice(adbPath) {
+  const r = spawnSync(adbPath, ["devices"], { encoding: "utf8" });
+  if (r.status !== 0 || !r.stdout) return false;
+  return r.stdout.split("\n").some((line) => {
+    const t = line.trim();
+    if (!t || t.startsWith("List of devices")) return false;
+    // e.g. "emulator-5554\tdevice" or "R58M...\tdevice"
+    return /\tdevice\s*$/.test(line) || /\sdevice\s*$/.test(t);
+  });
+}
+
+if (!hasConnectedDevice(adb)) {
+  console.warn(
+    "[android-adb-reverse] No device or emulator connected — skipping adb reverse tcp:3000.\n" +
+      "  Start an Android emulator (Android Studio), or enable USB debugging and connect your phone,\n" +
+      "  then run again: npm run android:adb-reverse\n" +
+      "  Dev server will still start. Or set SKIP_ADB_REVERSE=1 to silence this.",
+  );
+  process.exit(0);
+}
+
 const result = spawnSync(adb, ["reverse", "tcp:3000", "tcp:3000"], {
   stdio: "inherit",
   shell: false,
