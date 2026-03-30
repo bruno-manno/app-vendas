@@ -12,11 +12,18 @@ export async function findResellerInStoreForPayment(storeId: string, resellerId:
   });
 }
 
+export async function findPaymentByIdempotencyKey(storeId: string, idempotencyKey: string) {
+  return db.payment.findFirst({
+    where: { storeId, idempotencyKey },
+  });
+}
+
 export async function createPaymentRecord(input: {
   storeId: string;
   resellerId: string;
   amount: number;
   note?: string;
+  idempotencyKey?: string;
 }) {
   return db.payment.create({
     data: {
@@ -24,6 +31,7 @@ export async function createPaymentRecord(input: {
       resellerId: input.resellerId,
       amount: new Prisma.Decimal(input.amount),
       note: input.note ?? undefined,
+      idempotencyKey: input.idempotencyKey,
     },
   });
 }

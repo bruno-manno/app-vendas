@@ -1,3 +1,4 @@
+import { assertPositiveStockAdjustmentQuantity } from "@/domain/stock";
 import { logEvent } from "@/lib/logger";
 import { db } from "@/server/db/client";
 import {
@@ -14,9 +15,7 @@ export async function adjustVariantStock(
   action: StockAdjustmentAction,
   quantity: number,
 ) {
-  if (quantity <= 0) {
-    throw new Error("A quantidade deve ser maior que zero.");
-  }
+  assertPositiveStockAdjustmentQuantity(quantity);
 
   return db.$transaction(async (tx) => {
     const variant = await findVariantInStore(tx, storeId, variantId);

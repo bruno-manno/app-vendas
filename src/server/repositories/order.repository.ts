@@ -94,12 +94,24 @@ export async function aggregateTopProducts(storeId: string, take: number) {
   return Array.from(byProduct.values()).sort((a, b) => b.quantitySold - a.quantitySold).slice(0, take);
 }
 
+export async function findOrderByIdempotencyKey(
+  storeId: string,
+  resellerId: string,
+  idempotencyKey: string,
+) {
+  return db.order.findFirst({
+    where: { storeId, resellerId, idempotencyKey },
+    include: ORDER_WITH_ITEMS_INCLUDE,
+  });
+}
+
 export async function createPendingOrderWithItems(
   tx: Prisma.TransactionClient,
   params: {
     resellerId: string;
     storeId: string;
     totalAmount: number;
+    idempotencyKey?: string;
     resolvedItems: Array<{
       variantId: string;
       quantity: number;
@@ -114,6 +126,7 @@ export async function createPendingOrderWithItems(
       storeId: params.storeId,
       status: OrderStatus.PENDING,
       totalAmount: new Prisma.Decimal(params.totalAmount),
+      idempotencyKey: params.idempotencyKey,
       items: {
         create: params.resolvedItems.map((row) => ({
           variantId: row.variantId,

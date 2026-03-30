@@ -1,7 +1,12 @@
+/**
+ * Checkout: SERIALIZABLE transactions + bounded retries on P2034 (serialization failure).
+ * Optional `idempotencyKey`: unique per store+reseller; concurrent duplicates reconcile via P2002.
+ */
 import { OrderStatus, Prisma } from "@prisma/client";
 import { logEvent } from "@/lib/logger";
 import {
   aggregateCheckoutLines,
+  assertOrderNotCancelled,
   CANCELLABLE_ORDER_STATUSES,
   MAX_CREATE_ORDER_RETRIES,
   STOCK_INSUFFICIENT_MSG,
@@ -10,6 +15,7 @@ import { db } from "@/server/db/client";
 import {
   createPendingOrderWithItems,
   findAdminOrders,
+  findOrderByIdempotencyKey,
   findOrderWithAdminInclude,
   findOrderWithItemsByStore,
   findResellerOrders,
@@ -26,13 +32,26 @@ type CheckoutItem = {
   quantity: number;
 };
 
+export type CreateOrderOptions = {
+  idempotencyKey?: string;
+};
+
 export async function createOrderForReseller(
   storeId: string,
   resellerId: string,
   items: CheckoutItem[],
+  options?: CreateOrderOptions,
 ) {
   if (!items.length) {
     throw new Error("O carrinho está vazio.");
+  }
+
+  const idempotencyKey = options?.idempotencyKey;
+  if (idempotencyKey) {
+    const existing = await findOrderByIdempotencyKey(storeId, resellerId, idempotencyKey);
+    if (existing) {
+      return existing;
+    }
   }
 
   const aggregated = aggregateCheckoutLines(items).sort((a, b) =>
@@ -84,27 +103,52 @@ export async function createOrderForReseller(
             });
           }
 
-          const order = await createPendingOrderWithItems(tx, {
-            resellerId,
-            storeId,
-            totalAmount,
-            resolvedItems,
-          });
+          try {
+            const order = await createPendingOrderWithItems(tx, {
+              resellerId,
+              storeId,
+              totalAmount,
+              resolvedItems,
+              idempotencyKey,
+            });
 
-          logEvent("order.created", {
-            orderId: order.id,
-            resellerId,
-            itemCount: resolvedItems.length,
-            totalAmount,
-          });
+            logEvent("order.created", {
+              orderId: order.id,
+              resellerId,
+              itemCount: resolvedItems.length,
+              totalAmount,
+            });
 
-          return order;
+            return order;
+          } catch (err) {
+            if (
+              idempotencyKey &&
+              err instanceof Prisma.PrismaClientKnownRequestError &&
+              err.code === "P2002"
+            ) {
+              const replay = await findOrderByIdempotencyKey(storeId, resellerId, idempotencyKey);
+              if (replay) {
+                return replay;
+              }
+            }
+            throw err;
+          }
         },
         {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         },
       );
     } catch (error) {
+      if (
+        idempotencyKey &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        const replay = await findOrderByIdempotencyKey(storeId, resellerId, idempotencyKey);
+        if (replay) {
+          return replay;
+        }
+      }
       if (attempt === MAX_CREATE_ORDER_RETRIES || !isRetryableSerializableError(error)) {
         throw error;
       }
@@ -129,9 +173,7 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
       throw new Error("Pedido não encontrado.");
     }
 
-    if (order.status === OrderStatus.CANCELLED) {
-      throw new Error("Este pedido já foi cancelado.");
-    }
+    assertOrderNotCancelled(order.status);
 
     if (newStatus === OrderStatus.CANCELLED) {
       if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
