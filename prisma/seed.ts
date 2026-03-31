@@ -1,13 +1,12 @@
 import bcrypt from "bcryptjs";
-import crypto from "crypto";
 import { PrismaClient, UserRole } from "@prisma/client";
 import { slugify } from "../src/lib/slug";
 
 const prisma = new PrismaClient();
 
 async function main() {
-  if (process.env.ALLOW_DEMO_SEED !== "1") {
-    throw new Error("Refusing to seed demo users. Set ALLOW_DEMO_SEED=1 for local/dev.");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to seed in production. Use a staging database or set NODE_ENV=development.");
   }
 
   const defaultStoreName = "Loja padrão";
@@ -19,65 +18,118 @@ async function main() {
     create: { name: defaultStoreName, slug: defaultStoreSlug },
   });
 
-  const adminPasswordPlain = process.env.SEED_ADMIN_PASSWORD ?? crypto.randomBytes(9).toString("base64url");
-  const resellerPasswordPlain =
-    process.env.SEED_RESELLER_PASSWORD ?? crypto.randomBytes(9).toString("base64url");
-  const adminPassword = await bcrypt.hash(adminPasswordPlain, 10);
-  const resellerPassword = await bcrypt.hash(resellerPasswordPlain, 10);
+  const adminPassword = await bcrypt.hash("admin123", 10);
+  const resellerPassword = await bcrypt.hash("reseller123", 10);
 
-  const admin = await prisma.user.upsert({
-    where: { email: "admin@appvendas.com" },
-    update: { adminDefaultHome: "DASHBOARD" },
+  await prisma.user.upsert({
+    where: { email: "admin@example.com" },
+    update: {
+      passwordHash: adminPassword,
+      adminDefaultHome: "DASHBOARD",
+    },
     create: {
       storeId: defaultStore.id,
       name: "Admin",
-      email: "admin@appvendas.com",
+      email: "admin@example.com",
       passwordHash: adminPassword,
       role: UserRole.ADMIN,
       adminDefaultHome: "DASHBOARD",
     },
   });
 
-  const reseller = await prisma.user.upsert({
-    where: { email: "reseller@appvendas.com" },
-    update: {},
+  await prisma.user.upsert({
+    where: { email: "reseller@example.com" },
+    update: {
+      passwordHash: resellerPassword,
+    },
     create: {
       storeId: defaultStore.id,
-      name: "Reseller Demo",
-      email: "reseller@appvendas.com",
+      name: "Revendedora Teste",
+      email: "reseller@example.com",
       passwordHash: resellerPassword,
       role: UserRole.RESELLER,
     },
   });
 
-  const product = await prisma.product.create({
-    data: {
-      storeId: defaultStore.id,
-      name: "Dress Floral",
-      slug: slugify("Dress Floral", "produto"),
-      description: "Floral dress with lightweight fabric.",
-      images: {
-        create: [{ url: "https://placehold.co/600x400/e2e8f0/64748b?text=Produto", sortOrder: 0 }],
-      },
-      variants: {
-        create: [
-          { storeId: defaultStore.id, size: "P", color: "Blue", stockQuantity: 3, resellerPrice: 79.9 },
-          { storeId: defaultStore.id, size: "P", color: "Pink", stockQuantity: 2, resellerPrice: 79.9 },
-          { storeId: defaultStore.id, size: "M", color: "Blue", stockQuantity: 4, resellerPrice: 79.9 },
-          { storeId: defaultStore.id, size: "M", color: "Pink", stockQuantity: 1, resellerPrice: 79.9 },
-        ],
-      },
+  const productDefs = [
+    {
+      name: "Vestido Floral",
+      slug: slugify("Vestido Floral", "vestido-floral"),
+      description: "Vestido leve com estampa floral.",
+      basePrice: 120,
+      variants: [
+        { size: "P", color: "Azul", stockQuantity: 4, resellerPrice: 99.9 },
+        { size: "M", color: "Azul", stockQuantity: 3, resellerPrice: 99.9 },
+        { size: "P", color: "Rosa", stockQuantity: 2, resellerPrice: 99.9 },
+      ],
     },
-  });
+    {
+      name: "Camiseta Básica",
+      slug: slugify("Camiseta Básica", "camiseta-basica"),
+      description: "Camiseta de algodão.",
+      basePrice: 45,
+      variants: [
+        { size: "P", color: "Branco", stockQuantity: 10, resellerPrice: 39.9 },
+        { size: "M", color: "Preto", stockQuantity: 8, resellerPrice: 39.9 },
+        { size: "G", color: "Preto", stockQuantity: 5, resellerPrice: 42.9 },
+      ],
+    },
+    {
+      name: "Calça Jeans",
+      slug: slugify("Calça Jeans", "calca-jeans"),
+      description: "Modelo reto, lavagem média.",
+      basePrice: 180,
+      variants: [
+        { size: "38", color: "Azul", stockQuantity: 3, resellerPrice: 159.9 },
+        { size: "40", color: "Azul", stockQuantity: 4, resellerPrice: 159.9 },
+        { size: "42", color: "Azul", stockQuantity: 2, resellerPrice: 164.9 },
+      ],
+    },
+  ];
 
-  console.log({
-    seeded: true,
-    adminId: admin.id,
-    resellerId: reseller.id,
-    productId: product.id,
-    adminPassword: adminPasswordPlain,
-    resellerPassword: resellerPasswordPlain,
-  });
+  for (const def of productDefs) {
+    const existing = await prisma.product.findFirst({
+      where: { storeId: defaultStore.id, slug: def.slug },
+    });
+    if (existing) continue;
+
+    await prisma.product.create({
+      data: {
+        storeId: defaultStore.id,
+        name: def.name,
+        slug: def.slug,
+        description: def.description,
+        basePrice: def.basePrice,
+        images: {
+          create: [
+            {
+              url: `https://placehold.co/800x600/e2e8f0/64748b?text=${encodeURIComponent(def.name)}`,
+              sortOrder: 0,
+            },
+          ],
+        },
+        variants: {
+          create: def.variants.map((v) => ({
+            storeId: defaultStore.id,
+            size: v.size,
+            color: v.color,
+            stockQuantity: v.stockQuantity,
+            resellerPrice: v.resellerPrice,
+          })),
+        },
+      },
+    });
+  }
+
+  console.log(
+    JSON.stringify({
+      seeded: true,
+      adminEmail: "admin@example.com",
+      adminPassword: "admin123",
+      resellerEmail: "reseller@example.com",
+      resellerPassword: "reseller123",
+    }),
+  );
 }
 
 main()
