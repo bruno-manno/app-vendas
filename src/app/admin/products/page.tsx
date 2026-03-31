@@ -37,22 +37,22 @@ export default function AdminProductsPage() {
         </p>
       )}
 
-      <div className="mb-5">
+      <div className="mb-4">
         {!showCreateForm ? (
           <button
             type="button"
             onClick={() => setShowCreateForm(true)}
-            className="inline-flex rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+            className="inline-flex rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
           >
             Novo produto
           </button>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowCreateForm(false)}
-                className="text-sm font-medium text-zinc-600 underline dark:text-zinc-300"
+                className="rounded-md border px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300"
               >
                 Fechar formulário
               </button>
@@ -68,8 +68,8 @@ export default function AdminProductsPage() {
         )}
       </div>
 
-      <div className="space-y-4">
-        <h2 className="text-lg font-medium">Produtos cadastrados</h2>
+      <div className="space-y-3">
+        <h2 className="text-base font-medium">Produtos cadastrados</h2>
         {products.map((product) => (
           <AdminProductCard
             key={`${product.id}-${product.name}-${product.images.join("|")}-${String(product.basePrice ?? "")}-${product.description ?? ""}-${product.variants.map((v) => `${v.id}:${v.stockQuantity}`).join("|")}`}

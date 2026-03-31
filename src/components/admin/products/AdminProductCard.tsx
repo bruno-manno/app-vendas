@@ -67,21 +67,21 @@ export function AdminProductCard({
   const displayedImages = showEdit ? imageOrder : gallery;
 
   return (
-    <article className="rounded border p-4">
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="flex flex-wrap gap-2">
+    <article className="rounded-lg border p-3">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-wrap gap-1.5">
           {displayedImages.length > 0 ? (
             <>
               {displayedImages.map((url, i) => (
                 <div key={`${url}-${i}`} className="text-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt="" className="h-24 w-24 shrink-0 rounded border object-cover" />
+                  <img src={url} alt="" className="h-16 w-16 shrink-0 rounded border object-cover" />
                   <p className="mt-1 text-[10px] text-zinc-500">{i === 0 ? "Principal" : `Imagem ${i + 1}`}</p>
                   {showEdit ? (
                     <div className="mt-1 flex items-center justify-center gap-1">
                       <button
                         type="button"
-                        className="rounded border px-2 py-0.5 text-xs disabled:opacity-40"
+                        className="rounded border px-1.5 py-0.5 text-[10px] disabled:opacity-40"
                         disabled={i === 0}
                         onClick={() =>
                           setImageOrder((prev) => {
@@ -95,7 +95,7 @@ export function AdminProductCard({
                       </button>
                       <button
                         type="button"
-                        className="rounded border px-2 py-0.5 text-xs disabled:opacity-40"
+                        className="rounded border px-1.5 py-0.5 text-[10px] disabled:opacity-40"
                         disabled={i === displayedImages.length - 1}
                         onClick={() =>
                           setImageOrder((prev) => {
@@ -109,7 +109,7 @@ export function AdminProductCard({
                       </button>
                       <button
                         type="button"
-                        className="rounded border border-red-300 px-2 py-0.5 text-xs text-red-700"
+                        className="rounded border border-red-300 px-1.5 py-0.5 text-[10px] text-red-700"
                         onClick={() => setImageOrder((prev) => prev.filter((_, index) => index !== i))}
                       >
                         ×
@@ -121,7 +121,7 @@ export function AdminProductCard({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex h-24 w-24 shrink-0 items-center justify-center rounded border border-dashed text-3xl font-light text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded border border-dashed text-3xl font-light text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-900"
                 aria-label="Adicionar imagem"
                 title="Adicionar imagem"
               >
@@ -130,13 +130,13 @@ export function AdminProductCard({
             </>
           ) : (
             <>
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded border border-dashed text-xs text-zinc-500">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded border border-dashed text-xs text-zinc-500">
                 Sem foto
               </div>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex h-24 w-24 shrink-0 items-center justify-center rounded border border-dashed text-3xl font-light text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded border border-dashed text-3xl font-light text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-900"
                 aria-label="Adicionar imagem"
                 title="Adicionar imagem"
               >
@@ -146,29 +146,29 @@ export function AdminProductCard({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="font-semibold">{product.name}</h3>
+          <h3 className="text-sm font-semibold">{product.name}</h3>
           {product.description && (
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">{product.description}</p>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">{product.description}</p>
           )}
           {product.basePrice != null && (
-            <p className="mt-1 text-sm text-zinc-600">Preço base: R$ {Number(product.basePrice).toFixed(2)}</p>
+            <p className="mt-1 text-xs text-zinc-600">Preço base: R$ {Number(product.basePrice).toFixed(2)}</p>
           )}
-          <p className="mt-2 text-sm text-zinc-500">{product.variants.length} variante(s)</p>
+          <p className="mt-1 text-xs text-zinc-500">{product.variants.length} variante(s)</p>
         </div>
       </div>
 
-      <div className="mt-3 space-y-2">
+      <div className="mt-2 space-y-1.5">
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            className="inline-flex h-10 items-center justify-center rounded border px-3 py-1.5 text-sm font-medium"
+            className="inline-flex h-8 items-center justify-center rounded border px-2 py-1 text-xs font-medium"
             onClick={() => setShowEdit((prev) => !prev)}
           >
             {showEdit ? "Fechar edição" : "Editar produto"}
           </button>
           <button
             type="button"
-            className="inline-flex h-10 items-center justify-center rounded border px-3 py-1.5 text-sm font-medium"
+            className="inline-flex h-8 items-center justify-center rounded border px-2 py-1 text-xs font-medium"
             onClick={() => setShowStock((prev) => !prev)}
           >
             {showStock ? "Fechar estoque" : "Atualizar estoque"}
@@ -177,7 +177,7 @@ export function AdminProductCard({
         <div className="flex justify-center">
           <button
             type="button"
-            className="inline-flex h-10 w-full max-w-xs items-center justify-center rounded border px-3 py-1.5 text-sm font-medium"
+            className="inline-flex h-8 w-full max-w-xs items-center justify-center rounded border px-2 py-1 text-xs font-medium"
             onClick={() => setShowAddVariants((prev) => !prev)}
           >
             {showAddVariants ? "Fechar variantes" : "Adicionar variantes"}
@@ -198,16 +198,16 @@ export function AdminProductCard({
       />
 
       {showEdit ? (
-        <div className="mt-4 space-y-2 rounded border p-3">
+        <div className="mt-3 space-y-2 rounded border p-2.5">
           <p className="text-sm font-medium">Editar produto</p>
           <input className="w-full rounded border p-2 text-sm" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" />
           <textarea className="w-full rounded border p-2 text-sm" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição" />
           <input className="w-full rounded border p-2 text-sm" value={basePrice} onChange={(e) => setBasePrice(e.target.value)} placeholder="Preço base (opcional)" inputMode="decimal" />
           <input className="w-full rounded border p-2 text-sm" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} placeholder="Preço de custo (opcional)" inputMode="decimal" />
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             <button
               type="button"
-              className="inline-flex h-10 items-center justify-center rounded bg-black px-3 py-1.5 text-sm text-white dark:bg-zinc-100 dark:text-zinc-900"
+              className="inline-flex h-8 items-center justify-center rounded bg-black px-2 py-1 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900"
               onClick={() =>
                 onSaveProduct({
                   name: name.trim(),
@@ -222,7 +222,7 @@ export function AdminProductCard({
             </button>
             <button
               type="button"
-              className="inline-flex h-10 items-center justify-center rounded border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700"
+              className="inline-flex h-8 items-center justify-center rounded border border-red-300 px-2 py-1 text-xs font-medium text-red-700"
               onClick={() => {
                 const ok = window.confirm("Deseja realmente deletar este produto?");
                 if (ok) onDeleteProduct();
@@ -235,16 +235,16 @@ export function AdminProductCard({
       ) : null}
 
       {showStock ? (
-        <div className="mt-4 rounded border p-3">
+        <div className="mt-3 rounded border p-2.5">
           <p className="mb-2 text-sm font-medium">Atualizar estoque (adicionar peças)</p>
           <div className="space-y-2">
             {sortedVariants.map((variant) => (
-              <div key={variant.id} className="grid gap-2 rounded border p-2 sm:grid-cols-[1fr_auto_auto] sm:items-center">
-                <p className="text-sm">
+              <div key={variant.id} className="grid gap-1.5 rounded border p-2 sm:grid-cols-[1fr_auto_auto] sm:items-center">
+                <p className="text-xs">
                   {variant.color} / {variant.size} - atual: <span className="font-semibold">{variant.stockQuantity}</span>
                 </p>
                 <input
-                  className="w-28 rounded border p-2 text-sm"
+                  className="w-24 rounded border p-1.5 text-xs"
                   type="number"
                   min={1}
                   placeholder="Peças novas"
@@ -253,7 +253,7 @@ export function AdminProductCard({
                 />
                 <button
                   type="button"
-                  className="rounded bg-black px-3 py-1.5 text-sm text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  className="rounded bg-black px-2 py-1 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900"
                   onClick={() => {
                     const qty = Number.parseInt(stockDraft[variant.id] ?? "", 10);
                     onIncreaseStock(variant.id, qty);

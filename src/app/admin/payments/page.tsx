@@ -39,29 +39,31 @@ export default function AdminPaymentsPage() {
         Pagamentos confirmados via checkout. Filtre por período ou revendedora.
       </p>
 
-      <div className="mt-4 grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950 md:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-950">
         <div>
-          <label className="block text-xs font-medium">De (data)</label>
+          <label className="block text-[10px] font-medium uppercase tracking-wide text-zinc-500">De</label>
           <input
             type="date"
-            className="mt-1 w-full rounded border p-2 text-sm"
+            className="mt-0.5 w-full rounded-md border px-1.5 py-1 text-[11px]"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
           />
         </div>
         <div>
-          <label className="block text-xs font-medium">Até (data)</label>
+          <label className="block text-[10px] font-medium uppercase tracking-wide text-zinc-500">Até</label>
           <input
             type="date"
-            className="mt-1 w-full rounded border p-2 text-sm"
+            className="mt-0.5 w-full rounded-md border px-1.5 py-1 text-[11px]"
             value={to}
             onChange={(e) => setTo(e.target.value)}
           />
         </div>
-        <div>
-          <label className="block text-xs font-medium">ID revendedora (opcional)</label>
+        <div className="col-span-2">
+          <label className="block text-[10px] font-medium uppercase tracking-wide text-zinc-500">
+            ID vendedora (opcional)
+          </label>
           <input
-            className="mt-1 w-full rounded border p-2 text-sm"
+            className="mt-0.5 w-full rounded-md border px-1.5 py-1 text-[11px]"
             value={resellerId}
             onChange={(e) => setResellerId(e.target.value)}
             placeholder="Cole o ID"
@@ -70,7 +72,7 @@ export default function AdminPaymentsPage() {
       </div>
       <button
         type="button"
-        className="mt-2 rounded bg-zinc-900 px-3 py-2 text-sm text-white dark:bg-zinc-100 dark:text-zinc-900"
+        className="mt-2 rounded-md bg-zinc-900 px-2.5 py-1.5 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900"
         onClick={() => void load()}
       >
         Aplicar filtros
