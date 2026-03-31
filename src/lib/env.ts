@@ -15,6 +15,15 @@ const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().optional(),
   /** Secret for cron / internal jobs (e.g. monthly order archiving). */
   CRON_SECRET: z.string().optional(),
+  /** S3-compatible object storage (production uploads). */
+  STORAGE_BUCKET: z.string().optional(),
+  STORAGE_ACCESS_KEY: z.string().optional(),
+  STORAGE_SECRET_KEY: z.string().optional(),
+  STORAGE_REGION: z.string().optional(),
+  /** Custom endpoint (required for Cloudflare R2, MinIO, etc.). */
+  STORAGE_ENDPOINT: z.string().optional(),
+  /** Public base URL for objects (no trailing slash), e.g. https://pub-xxx.r2.dev or custom CDN domain. */
+  STORAGE_PUBLIC_URL: z.string().optional(),
 });
 
 let parsedEnv: z.infer<typeof envSchema> | null = null;
@@ -84,4 +93,16 @@ export function getPublicAppUrl() {
 
 export function getCronSecret() {
   return getEnv().CRON_SECRET?.trim() ?? "";
+}
+
+export function getStorageEnv() {
+  const env = getEnv();
+  return {
+    bucket: env.STORAGE_BUCKET?.trim(),
+    accessKey: env.STORAGE_ACCESS_KEY?.trim(),
+    secretKey: env.STORAGE_SECRET_KEY?.trim(),
+    region: env.STORAGE_REGION?.trim(),
+    endpoint: env.STORAGE_ENDPOINT?.trim(),
+    publicUrl: env.STORAGE_PUBLIC_URL?.trim(),
+  };
 }

@@ -27,7 +27,7 @@ export function useAdminProducts() {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("entityId", productId);
-      const up = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const up = await fetch("/api/admin/upload-image", { method: "POST", body: fd });
       const upJson = (await up.json()) as { error?: string; imageUrl?: string };
       if (!up.ok) {
         setMessage({ type: "err", text: upJson.error ?? "Falha ao enviar a imagem." });

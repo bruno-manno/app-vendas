@@ -66,7 +66,7 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
         const fd = new FormData();
         fd.append("file", file);
         fd.append("entityId", name || "novo-produto");
-        const up = await fetch("/api/admin/upload", { method: "POST", body: fd });
+        const up = await fetch("/api/admin/upload-image", { method: "POST", body: fd });
         const upJson = (await up.json()) as { error?: string; imageUrl?: string };
         if (!up.ok) {
           onMessage({
