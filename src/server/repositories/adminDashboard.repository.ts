@@ -16,25 +16,65 @@ const RECENT_ORDER_INCLUDE = {
 
 export async function findRecentOrdersForDashboard(storeId: string, take: number) {
   return db.order.findMany({
-    where: { storeId },
+    where: { storeId, status: { not: OrderStatus.ARCHIVED } },
     take,
     orderBy: { createdAt: "desc" },
     include: RECENT_ORDER_INCLUDE,
   });
 }
 
-export async function groupOrderTotalsByReseller(storeId: string) {
-  return db.order.groupBy({
-    by: ["resellerId"],
-    where: { storeId, status: { not: OrderStatus.CANCELLED } },
-    _sum: { totalAmount: true },
+export async function aggregateRevenueForPeriod(
+  storeId: string,
+  from: Date,
+  to: Date,
+) {
+  const rows = await db.order.aggregate({
+    where: {
+      storeId,
+      status: OrderStatus.PAID,
+      paidAt: { gte: from, lte: to },
+    },
+    _sum: {
+      totalAmount: true,
+      stripeFeeAmount: true,
+    },
   });
+  const gross = Number(rows._sum.totalAmount ?? 0);
+  const fees = Number(rows._sum.stripeFeeAmount ?? 0);
+  return { grossRevenue: gross, netRevenue: gross - fees };
 }
 
-export async function groupPaymentTotalsByReseller(storeId: string) {
-  return db.payment.groupBy({
+export async function rankResellersByPaidOrdersInRange(
+  storeId: string,
+  from: Date,
+  to: Date,
+  take: number,
+) {
+  const grouped = await db.order.groupBy({
     by: ["resellerId"],
-    where: { storeId },
-    _sum: { amount: true },
+    where: {
+      storeId,
+      status: OrderStatus.PAID,
+      paidAt: { gte: from, lte: to },
+    },
+    _sum: { totalAmount: true },
+    orderBy: { _sum: { totalAmount: "desc" } },
+    take,
   });
+
+  const ids = grouped.map((g) => g.resellerId);
+  const users = ids.length
+    ? await db.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, name: true },
+      })
+    : [];
+  const byId = new Map(users.map((u) => [u.id, u.name]));
+
+  return grouped.map((row, index) => ({
+    rank: index + 1,
+    resellerId: row.resellerId,
+    name: byId.get(row.resellerId) ?? "—",
+    totalSales: Number(row._sum.totalAmount ?? 0),
+  }));
 }
