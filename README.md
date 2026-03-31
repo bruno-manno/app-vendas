@@ -186,8 +186,10 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
       - `npm run prisma:migrate -- --name add_store_product_slugs`
 5. Seed demo data: `ALLOW_DEMO_SEED=1 npm run prisma:seed`
    - Optional overrides: `SEED_ADMIN_PASSWORD`, `SEED_RESELLER_PASSWORD`
-6. Start app: `npm run dev`
+6. Start app: `npm run dev` (ou `npm run dev:local` para migrar + seed em desenvolvimento)
 7. Before merge: `npm run check` (lint, typecheck, tests, build)
+
+**Cache do Next quebrado (ENOENT em `.next/dev/routes-manifest.json`, 500 em todas as rotas, logout falhando):** pare o servidor, rode `npm run clean` e inicie de novo com `npm run dev` ou `npm run dev:clean` (limpa e sobe o dev). Isso costuma ocorrer se a pasta `.next` foi apagada ou corrompida com o `dev` ainda rodando.
 
 ## Mobile (Capacitor, Android)
 

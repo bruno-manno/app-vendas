@@ -10,8 +10,10 @@
     "seed": "tsx prisma/seed.ts"
   },
   "scripts": {
+    "clean": "node scripts/clean-next.mjs",
     "setup": "node scripts/setup-local.mjs",
     "dev": "next dev --webpack -H 0.0.0.0",
+    "dev:clean": "npm run clean && npm run dev",
     "dev:local": "npm run setup && npm run dev",
     "dev:android": "npm run setup && npm run cap:sync:android && npm run android:adb-reverse && npm run dev",
     "build": "next build --webpack",
