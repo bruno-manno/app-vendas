@@ -15,6 +15,7 @@ export async function createStripeCheckoutSessionForReseller(
   resellerId: string,
   items: CheckoutItem[],
   idempotencyKey: string,
+  options?: { referralSlug?: string; orderSource?: string; successPath?: string; cancelPath?: string },
 ) {
   if (!items.length) {
     throw new AppError("BAD_REQUEST", "O carrinho está vazio.");
@@ -69,14 +70,16 @@ export async function createStripeCheckoutSessionForReseller(
     mode: "payment",
     payment_method_types: ["card"],
     line_items: lineItems,
-    success_url: `${base}/reseller/orders?checkout=success`,
-    cancel_url: `${base}/reseller/cart?checkout=cancelled`,
+    success_url: `${base}${options?.successPath ?? "/reseller/orders?checkout=success"}`,
+    cancel_url: `${base}${options?.cancelPath ?? "/reseller/cart?checkout=cancelled"}`,
     client_reference_id: resellerId,
     metadata: {
       storeId,
       resellerId,
       idempotencyKey,
       itemsJson: JSON.stringify(itemsPayload),
+      referralSlug: options?.referralSlug ?? "",
+      orderSource: options?.orderSource ?? "reseller",
     },
   });
 
@@ -122,6 +125,8 @@ async function fulfillCheckoutSession(sessionId: string) {
   const resellerId = session.metadata?.resellerId;
   const itemsJson = session.metadata?.itemsJson;
   const idempotencyKey = session.metadata?.idempotencyKey ?? "";
+  const referralSlug = session.metadata?.referralSlug ?? undefined;
+  const orderSource = session.metadata?.orderSource ?? undefined;
 
   if (!storeId || !resellerId || !itemsJson) {
     logError("stripe.webhook.metadata", new Error("missing metadata"), { sessionId });
@@ -181,6 +186,8 @@ async function fulfillCheckoutSession(sessionId: string) {
         paymentIntentId,
         feeAmount,
         paidAt,
+        referralSlug,
+        orderSource,
       },
       { idempotencyKey: idempotencyKey || session.id },
     );

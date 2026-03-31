@@ -22,6 +22,10 @@ export type SessionUser = {
   role: UserRole;
   storeId: string | null;
   adminDefaultHome: AdminDefaultHome | null;
+  resellerSlug?: string | null;
+  profileImageUrl?: string | null;
+  shareMessage?: string | null;
+  twoFactorEnabled?: boolean;
 };
 
 export function signAuthToken(payload: AuthPayload) {
@@ -74,6 +78,10 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
         role: true,
         storeId: true,
         adminDefaultHome: true,
+        resellerSlug: true,
+        profileImageUrl: true,
+        shareMessage: true,
+        twoFactorEnabled: true,
       },
     });
   } catch {

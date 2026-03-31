@@ -8,6 +8,7 @@ import { logError, withRequestLogPayload } from "@/lib/logger";
 import { AppError } from "@/core/errors";
 import { parseJsonBody } from "@/server/validation/request";
 import { checkRateLimit } from "@/server/http/rate-limit";
+import { ensureResellerSlugForUser } from "@/server/services/user.service";
 import { loginSchema } from "@/server/validation/schemas";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
 
@@ -54,6 +55,7 @@ export async function handleLoginPost(request: Request) {
         storeId: true,
         passwordHash: true,
         adminDefaultHome: true,
+        resellerSlug: true,
       },
     });
 
@@ -61,6 +63,7 @@ export async function handleLoginPost(request: Request) {
     const valid = await verifyPassword(body.password, user.passwordHash);
     if (!valid) return fail("Credenciais inválidas", 401);
     if (!user.storeId) throw new AppError("UNAUTHORIZED", "Não autorizado");
+    await ensureResellerSlugForUser(user);
 
     try {
       await setAuthCookie({

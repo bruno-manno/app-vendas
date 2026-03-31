@@ -45,6 +45,8 @@ type StripeOrderMeta = {
   paymentIntentId: string | null;
   feeAmount: number | null;
   paidAt: Date;
+  referralSlug?: string;
+  orderSource?: string;
 };
 
 export async function createPaidOrderAfterStripeCheckout(
@@ -126,6 +128,8 @@ export async function createPaidOrderAfterStripeCheckout(
               stripePaymentIntentId: stripe.paymentIntentId,
               stripeFeeAmount: stripe.feeAmount,
               paidAt: stripe.paidAt,
+              referralSlug: stripe.referralSlug,
+              orderSource: stripe.orderSource,
             });
 
             logEvent("order.created", {
@@ -182,7 +186,12 @@ function isRetryableSerializableError(error: unknown) {
   );
 }
 
-export async function setOrderStatus(storeId: string, orderId: string, newStatus: OrderStatus) {
+export async function setOrderStatus(
+  storeId: string,
+  orderId: string,
+  newStatus: OrderStatus,
+  cancelReason?: string,
+) {
   return db.$transaction(async (tx) => {
     const order = await findOrderWithItemsByStore(tx, storeId, orderId);
 
@@ -220,7 +229,13 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
         });
       }
 
-      const updatedCount = await updateOrderStatusMany(tx, storeId, orderId, OrderStatus.CANCELLED);
+      const updatedCount = await updateOrderStatusMany(
+        tx,
+        storeId,
+        orderId,
+        OrderStatus.CANCELLED,
+        cancelReason,
+      );
       if (updatedCount.count === 0) {
         throw new AppError("NOT_FOUND", "Pedido não encontrado.");
       }

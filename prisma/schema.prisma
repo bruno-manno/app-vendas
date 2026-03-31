@@ -34,6 +34,10 @@ model User {
   role              UserRole
   storeId           String?
   adminDefaultHome  AdminDefaultHome?
+  resellerSlug      String?
+  profileImageUrl   String?
+  shareMessage      String?
+  twoFactorEnabled  Boolean           @default(false)
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
@@ -41,6 +45,7 @@ model User {
   orders Order[] @relation("ResellerOrders")
 
   @@index([storeId])
+  @@unique([storeId, resellerSlug])
 }
 
 model Product {
@@ -106,6 +111,9 @@ model Order {
   stripeCheckoutSessionId String?    @unique
   stripePaymentIntentId  String?
   stripeFeeAmount        Decimal?    @db.Decimal(10, 2)
+  referralSlug           String?
+  orderSource            String?
+  cancelReason           String?
   paidAt                 DateTime?
   createdAt              DateTime    @default(now())
   updatedAt              DateTime    @updatedAt

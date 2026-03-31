@@ -161,6 +161,8 @@ export async function createPaidOrderWithItems(
     stripePaymentIntentId: string | null;
     stripeFeeAmount: number | null;
     paidAt: Date;
+    referralSlug?: string;
+    orderSource?: string;
   },
 ) {
   return tx.order.create({
@@ -175,6 +177,8 @@ export async function createPaidOrderWithItems(
       stripeFeeAmount:
         params.stripeFeeAmount != null ? new Prisma.Decimal(params.stripeFeeAmount) : null,
       paidAt: params.paidAt,
+      referralSlug: params.referralSlug,
+      orderSource: params.orderSource,
       items: {
         create: params.resolvedItems.map((row) => ({
           variantId: row.variantId,
@@ -215,10 +219,11 @@ export async function updateOrderStatusMany(
   storeId: string,
   orderId: string,
   status: OrderStatus,
+  cancelReason?: string,
 ) {
   return tx.order.updateMany({
     where: { id: orderId, storeId },
-    data: { status },
+    data: { status, ...(cancelReason ? { cancelReason } : {}) },
   });
 }
 

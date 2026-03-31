@@ -11,5 +11,8 @@ export async function postResellerCheckoutSession(request: Request, user: Sessio
   const idempotencyKey = idempotencyKeySchema.parse(resolvedIdempotencyKey);
   assertSelfAccess(user, user.id);
   const storeId = getActorStoreId(user);
-  return createStripeCheckoutSessionForReseller(storeId, user.id, body.items, idempotencyKey);
+  return createStripeCheckoutSessionForReseller(storeId, user.id, body.items, idempotencyKey, {
+    referralSlug: body.referralSlug,
+    orderSource: body.orderSource,
+  });
 }

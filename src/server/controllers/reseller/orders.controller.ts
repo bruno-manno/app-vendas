@@ -3,7 +3,10 @@ import { AppError } from "@/core/errors";
 import { assertSelfAccess, getActorStoreId } from "@/server/auth/permissions";
 import { parsePagination } from "@/server/http/pagination";
 import { findResellerOrderById } from "@/server/repositories/order.repository";
-import { getResellerOrders } from "@/server/services/order.service";
+import { getResellerOrders, setOrderStatus } from "@/server/services/order.service";
+import { parseJsonBody } from "@/server/validation/request";
+import { resellerCancelSchema } from "@/server/validation/schemas";
+import { OrderStatus } from "@prisma/client";
 
 export async function listResellerOrders(request: Request, user: SessionUser) {
   assertSelfAccess(user, user.id);
@@ -23,4 +26,20 @@ export async function getResellerOrderDetail(user: SessionUser, orderId: string)
     throw new AppError("NOT_FOUND", "Pedido não encontrado.");
   }
   return order;
+}
+
+export async function cancelResellerOrder(request: Request, user: SessionUser, orderId: string) {
+  assertSelfAccess(user, user.id);
+  const storeId = getActorStoreId(user);
+  const current = await findResellerOrderById(storeId, user.id, orderId);
+  if (!current) {
+    throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+  }
+  if (current.status !== OrderStatus.PENDING) {
+    throw new AppError("CONFLICT", "Apenas pedidos pendentes podem ser cancelados.");
+  }
+  const body = resellerCancelSchema.parse(await parseJsonBody(request));
+  const mappedReason =
+    body.reason === "OUTRO" ? body.customReason ?? "Outro" : body.reason.replaceAll("_", " ");
+  return setOrderStatus(storeId, orderId, OrderStatus.CANCELLED, mappedReason);
 }

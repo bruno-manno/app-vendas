@@ -9,13 +9,19 @@ export {
   idempotencyKeySchema,
 } from "@/server/validation/common";
 export { loginSchema } from "@/server/validation/auth";
+export { resellerProfileUpdateSchema } from "@/server/validation/reseller";
 export {
   catalogQuerySchema,
   createProductSchema,
   updateProductSchema,
   variantsUpsertSchema,
 } from "@/server/validation/product";
-export { checkoutSchema, orderStatusPatchSchema, variantStockPatchSchema } from "@/server/validation/order";
+export {
+  checkoutSchema,
+  orderStatusPatchSchema,
+  resellerCancelSchema,
+  variantStockPatchSchema,
+} from "@/server/validation/order";
 export {
   DEFAULT_PAGE,
   DEFAULT_PAGE_LIMIT,

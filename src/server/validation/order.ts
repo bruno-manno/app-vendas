@@ -17,11 +17,26 @@ export const checkoutSchema = z.object({
     )
     .min(1, { message: "O carrinho está vazio." }),
   idempotencyKey: idempotencyKeySchema.optional(),
+  referralSlug: z.string().trim().max(80, { message: "Slug inválido." }).optional(),
+  orderSource: z.string().trim().max(50, { message: "Origem inválida." }).optional(),
 });
 
 export const orderStatusPatchSchema = z.object({
   status: z.union([z.literal(OrderStatus.CANCELLED), z.literal(OrderStatus.ARCHIVED)]),
 });
+
+export const resellerCancelSchema = z
+  .object({
+    reason: z.enum(
+      ["CLIENTE_DESISTIU", "ERRO_NO_PEDIDO", "PRODUTO_INDISPONIVEL", "OUTRO"],
+      { message: "Motivo inválido." },
+    ),
+    customReason: z.string().trim().max(300, { message: "Motivo muito longo." }).optional(),
+  })
+  .refine((value) => value.reason !== "OUTRO" || Boolean(value.customReason), {
+    message: "Informe o motivo do cancelamento.",
+    path: ["customReason"],
+  });
 
 export const variantStockPatchSchema = z.object({
   action: z.enum(["increase", "decrease"], {
