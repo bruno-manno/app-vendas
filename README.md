@@ -129,29 +129,27 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 
 ### Admin (`ADMIN` only)
 
-- `GET /api/admin/dashboard` — recent orders, resellers with positive balance (debt), top products by sold quantity
-- `POST /api/admin/products` — create product + variants
+- `GET /api/admin/dashboard` — pedidos recentes, revendedores, produtos mais vendidos
+- `GET|POST /api/admin/products` — listar / criar produto + variantes + imagens
 - `PATCH /api/admin/products/:id`
-- `POST /api/admin/products/:id/image` — set `imageUrl` JSON body after upload
-- `POST /api/admin/products/:id/variants` — upsert variants
-- `PATCH /api/admin/variants/:id/stock` — `{ action: "increase" | "decrease", quantity }`
-- `POST /api/admin/upload` — multipart `file` → `{ imageUrl }`
-- `GET /api/admin/orders`
-- `PATCH /api/admin/orders/:id/status` — `{ status }`
+- `POST /api/admin/products/:id/variants` — upsert variantes
+- `PATCH /api/admin/variants/:id/stock`
+- `POST /api/admin/upload-image` — multipart `file` + `entityId?` → `{ imageUrl }` (S3/R2 em produção; disco local só em desenvolvimento)
+- `GET /api/admin/orders` — `GET /api/admin/orders/:id`
+- `PATCH /api/admin/orders/:id/status`
 - `GET /api/admin/resellers`
-- `GET /api/admin/resellers/:id/balance`
-- `POST /api/admin/payments` — `{ resellerId, amount, note? }`
+- `GET /api/admin/settings` — `GET /api/admin/stripe-payments`
 
 ### Reseller (`RESELLER` only)
 
-- `POST /api/reseller/orders` — `{ items: [{ variantId, quantity }] }`
-- `GET /api/reseller/orders`
-- `GET /api/reseller/balance`
-- `GET /api/reseller/payments`
+- `GET /api/products` — catálogo (filtros opcionais)
+- `GET /api/reseller/products/:id` — detalhe do produto
+- `GET /api/reseller/orders` — `GET /api/reseller/orders/:id`
+- `POST /api/reseller/checkout-session` — inicia Stripe Checkout (`checkoutUrl`)
 
 ## Multi-tenant architecture
 
-- Tenant boundary is defined by `Store` + `storeId` in `User`, `Product`, `ProductVariant`, `Order`, and `Payment`.
+- Tenant boundary is defined by `Store` + `storeId` in `User`, `Product`, `ProductVariant`, and `Order` (pagamentos via Stripe no próprio `Order`).
 - Session/JWT now carries `storeId` together with `userId` and `role`.
 - API routes resolve `storeId` from the authenticated user and pass it to services.
 - Services scope database reads/writes with `where: { storeId }` (and composite filters when needed).
@@ -164,10 +162,10 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 | `/` | Landing with links to login, reseller catalog, admin dashboard |
 | `/login` | Login |
 | `/admin/dashboard` | Admin overview |
-| `/admin/products`, `/admin/orders`, `/admin/balances` | Admin CRUD / ops |
-| `/reseller/catalog` | Catalog + cart |
-| `/reseller/orders` | Order list |
-| `/reseller/balance` | Reseller dashboard (balance + recent orders + payments) |
+| `/admin/products`, `/admin/orders`, `/admin/payments`, `/admin/settings` | Admin CRUD / ops |
+| `/reseller/catalog`, `/reseller/product/[id]`, `/reseller/cart`, `/reseller/checkout` | Catálogo revendedora |
+| `/reseller/orders`, `/reseller/orders/[id]` | Pedidos da revendedora |
+| `/reseller/profile` | Perfil |
 | `/catalog/[storeSlug]` | Public store catalog (no login) |
 | `/p/[storeSlug]/[productSlug]` | Public product page (no login) |
 
