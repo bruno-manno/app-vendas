@@ -41,10 +41,13 @@ type PeriodPreset = "today" | "week" | "month" | "custom";
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState<DashboardPayload | null>(null);
+  const [previousData, setPreviousData] = useState<Pick<DashboardPayload, "grossRevenue" | "netRevenue"> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<PeriodPreset>("month");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
+  const [showAllTopProducts, setShowAllTopProducts] = useState(false);
+  const [showAllTopResellers, setShowAllTopResellers] = useState(false);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -68,11 +71,89 @@ export default function AdminDashboardPage() {
       }
       setError(null);
       setData(json as DashboardPayload);
+
+      const currentPeriod = (() => {
+        if (period === "custom" && customFrom && customTo) {
+          const from = new Date(customFrom);
+          const to = new Date(`${customTo}T23:59:59.999`);
+          return { from, to };
+        }
+        const now = new Date();
+        if (period === "today") {
+          return {
+            from: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0),
+            to: now,
+          };
+        }
+        if (period === "week") {
+          const from = new Date(now);
+          from.setDate(now.getDate() - 7);
+          from.setHours(0, 0, 0, 0);
+          return { from, to: now };
+        }
+        return {
+          from: new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0),
+          to: now,
+        };
+      })();
+
+      const durationMs = Math.max(1, currentPeriod.to.getTime() - currentPeriod.from.getTime());
+      const prevTo = new Date(currentPeriod.from.getTime() - 1);
+      const prevFrom = new Date(prevTo.getTime() - durationMs);
+      const prevParams = new URLSearchParams();
+      prevParams.set("from", prevFrom.toISOString());
+      prevParams.set("to", prevTo.toISOString());
+      const prevRes = await fetch(`/api/admin/dashboard?${prevParams.toString()}`);
+      if (prevRes.ok) {
+        const prevJson = (await prevRes.json()) as DashboardPayload;
+        setPreviousData({
+          grossRevenue: prevJson.grossRevenue,
+          netRevenue: prevJson.netRevenue,
+        });
+      } else {
+        setPreviousData(null);
+      }
     } catch {
       setData(null);
+      setPreviousData(null);
       setError("Não foi possível carregar o painel.");
     }
   }, [period, customFrom, customTo]);
+
+  function previousPeriodLabel() {
+    if (period === "month") return "mês anterior";
+    if (period === "week") return "semana anterior";
+    if (period === "today") return "dia anterior";
+    return "período anterior";
+  }
+
+  function previousPeriodWithArticle() {
+    const label = previousPeriodLabel();
+    if (label === "semana anterior") return `da ${label}`;
+    return `do ${label}`;
+  }
+
+  function formatDelta(current: number, previous: number | null | undefined) {
+    const prevLabel = previousPeriodLabel();
+    const prevWithArticle = previousPeriodWithArticle();
+    if (previous == null) {
+      return { label: "Sem base de comparação", tone: "neutral" as const };
+    }
+    if (previous === 0) {
+      if (current === 0) {
+        return { label: `Sem variação vs ${prevLabel}`, tone: "neutral" as const };
+      }
+      return { label: `↑ acima ${prevWithArticle}`, tone: "up" as const };
+    }
+    const pct = ((current - previous) / previous) * 100;
+    if (pct > 0) {
+      return { label: `↑ ${pct.toFixed(1)}% acima ${prevWithArticle}`, tone: "up" as const };
+    }
+    if (pct < 0) {
+      return { label: `↓ ${Math.abs(pct).toFixed(1)}% abaixo ${prevWithArticle}`, tone: "down" as const };
+    }
+    return { label: `Sem variação vs ${prevLabel}`, tone: "neutral" as const };
+  }
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -158,11 +239,22 @@ export default function AdminDashboardPage() {
         )}
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section className="grid grid-cols-2 gap-3">
         <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">Receita bruta</p>
           <p className="mt-1 text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
             R$ {data.grossRevenue.toFixed(2)}
+          </p>
+          <p
+            className={`mt-1 text-xs ${
+              formatDelta(data.grossRevenue, previousData?.grossRevenue).tone === "up"
+                ? "text-emerald-600"
+                : formatDelta(data.grossRevenue, previousData?.grossRevenue).tone === "down"
+                  ? "text-red-600"
+                  : "text-zinc-500"
+            }`}
+          >
+            {formatDelta(data.grossRevenue, previousData?.grossRevenue).label}
           </p>
         </div>
         <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
@@ -170,44 +262,81 @@ export default function AdminDashboardPage() {
           <p className="mt-1 text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
             R$ {data.netRevenue.toFixed(2)}
           </p>
+          <p
+            className={`mt-1 text-xs ${
+              formatDelta(data.netRevenue, previousData?.netRevenue).tone === "up"
+                ? "text-emerald-600"
+                : formatDelta(data.netRevenue, previousData?.netRevenue).tone === "down"
+                  ? "text-red-600"
+                  : "text-zinc-500"
+            }`}
+          >
+            {formatDelta(data.netRevenue, previousData?.netRevenue).label}
+          </p>
         </div>
       </section>
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Produtos mais vendidos</h2>
-        {data.topProducts.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-600">Nenhuma venda no período.</p>
-        ) : (
-          <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-zinc-800 dark:text-zinc-200">
-            {data.topProducts.map((p) => (
-              <li key={p.productId} className="pl-1">
-                <span className="font-medium">{p.name}</span>
-                <span className="text-zinc-600 dark:text-zinc-400"> — {p.quantitySold} vendas</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <section className="grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">Top produtos</h2>
+          {data.topProducts.length === 0 ? (
+            <p className="mt-2 text-sm text-zinc-600">Sem vendas no período.</p>
+          ) : (
+            <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm text-zinc-800 dark:text-zinc-200">
+              {(showAllTopProducts ? data.topProducts : data.topProducts.slice(0, 5)).map((p) => (
+                <li key={p.productId} className="pl-1">
+                  <p className="text-base font-semibold leading-tight text-zinc-900 dark:text-zinc-100">
+                    {p.name}
+                  </p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {p.quantitySold} vendas
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+          {data.topProducts.length > 5 ? (
+            <button
+              type="button"
+              className="mt-3 text-sm font-medium text-zinc-700 underline dark:text-zinc-300"
+              onClick={() => setShowAllTopProducts((prev) => !prev)}
+            >
+              {showAllTopProducts ? "Ver menos" : "Ver mais"}
+            </button>
+          ) : null}
+        </div>
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-          Top revendedoras do mês
-        </h2>
-        {data.resellerRankingMonth.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-600">Nenhuma venda paga no mês.</p>
-        ) : (
-          <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-zinc-800 dark:text-zinc-200">
-            {data.resellerRankingMonth.map((r) => (
-              <li key={r.resellerId} className="pl-1">
-                <span className="font-medium">{r.name}</span>
-                <span className="text-zinc-600 dark:text-zinc-400">
-                  {" "}
-                  — R$ {r.totalSales.toFixed(2)}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
+        <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">Top vendedoras</h2>
+          {data.resellerRankingMonth.length === 0 ? (
+            <p className="mt-2 text-sm text-zinc-600">Sem vendas no mês.</p>
+          ) : (
+            <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm text-zinc-800 dark:text-zinc-200">
+              {(showAllTopResellers
+                ? data.resellerRankingMonth
+                : data.resellerRankingMonth.slice(0, 5)
+              ).map((r) => (
+                <li key={r.resellerId} className="pl-1">
+                  <p className="text-base font-semibold leading-tight text-zinc-900 dark:text-zinc-100">
+                    {r.name}
+                  </p>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    R$ {r.totalSales.toFixed(0)}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+          {data.resellerRankingMonth.length > 5 ? (
+            <button
+              type="button"
+              className="mt-3 text-sm font-medium text-zinc-700 underline dark:text-zinc-300"
+              onClick={() => setShowAllTopResellers((prev) => !prev)}
+            >
+              {showAllTopResellers ? "Ver menos" : "Ver mais"}
+            </button>
+          ) : null}
+        </div>
       </section>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">

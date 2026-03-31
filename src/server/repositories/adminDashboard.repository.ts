@@ -1,5 +1,6 @@
 import { OrderStatus } from "@prisma/client";
 import { db } from "@/server/db/client";
+import type { Prisma } from "@prisma/client";
 
 const RECENT_ORDER_INCLUDE = {
   reseller: {
@@ -28,11 +29,17 @@ export async function aggregateRevenueForPeriod(
   from: Date,
   to: Date,
 ) {
+  const paidRangeFilter: Prisma.OrderWhereInput = {
+    OR: [
+      { paidAt: { gte: from, lte: to } },
+      { paidAt: null, createdAt: { gte: from, lte: to } },
+    ],
+  };
   const rows = await db.order.aggregate({
     where: {
       storeId,
       status: OrderStatus.PAID,
-      paidAt: { gte: from, lte: to },
+      ...paidRangeFilter,
     },
     _sum: {
       totalAmount: true,
@@ -40,8 +47,37 @@ export async function aggregateRevenueForPeriod(
     },
   });
   const gross = Number(rows._sum.totalAmount ?? 0);
-  const fees = Number(rows._sum.stripeFeeAmount ?? 0);
-  return { grossRevenue: gross, netRevenue: gross - fees };
+  let totalCost = 0;
+  try {
+    const costRows = await db.orderItem.findMany({
+      where: {
+        order: {
+          storeId,
+          status: OrderStatus.PAID,
+          ...paidRangeFilter,
+        },
+      },
+      select: {
+        quantity: true,
+        variant: {
+          select: {
+            product: {
+              select: { costPrice: true },
+            },
+          },
+        },
+      },
+    });
+    totalCost = costRows.reduce(
+      (sum, row) => sum + Number(row.variant.product.costPrice ?? 0) * row.quantity,
+      0,
+    );
+  } catch {
+    // Fallback while DB/client is outdated (e.g., migration not applied yet): compute without cost.
+    totalCost = 0;
+  }
+  const resellerFee = gross * 0.1;
+  return { grossRevenue: gross, netRevenue: gross - resellerFee - totalCost };
 }
 
 export async function rankResellersByPaidOrdersInRange(
@@ -50,12 +86,18 @@ export async function rankResellersByPaidOrdersInRange(
   to: Date,
   take: number,
 ) {
+  const paidRangeFilter: Prisma.OrderWhereInput = {
+    OR: [
+      { paidAt: { gte: from, lte: to } },
+      { paidAt: null, createdAt: { gte: from, lte: to } },
+    ],
+  };
   const grouped = await db.order.groupBy({
     by: ["resellerId"],
     where: {
       storeId,
       status: OrderStatus.PAID,
-      paidAt: { gte: from, lte: to },
+      ...paidRangeFilter,
     },
     _sum: { totalAmount: true },
     orderBy: { _sum: { totalAmount: "desc" } },

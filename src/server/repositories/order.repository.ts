@@ -84,7 +84,10 @@ export async function aggregateTopProducts(
     status: OrderStatus.PAID,
   };
   if (period) {
-    orderWhere.paidAt = { gte: period.from, lte: period.to };
+    orderWhere.OR = [
+      { paidAt: { gte: period.from, lte: period.to } },
+      { paidAt: null, createdAt: { gte: period.from, lte: period.to } },
+    ];
   }
 
   const rows = await db.orderItem.groupBy({

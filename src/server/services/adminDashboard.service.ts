@@ -6,7 +6,7 @@ import {
 import { aggregateTopProducts } from "@/server/repositories/order.repository";
 
 const RECENT_ORDERS_LIMIT = 8;
-const TOP_PRODUCTS_LIMIT = 5;
+const TOP_PRODUCTS_LIMIT = 10;
 const RESELLER_RANK_LIMIT = 10;
 
 export type DashboardPeriod = {
