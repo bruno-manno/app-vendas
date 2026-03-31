@@ -22,6 +22,8 @@ enum AdminDefaultHome {
 enum OrderStatus {
   PENDING
   PAID
+  SHIPPED
+  RECEIVED
   CANCELLED
   ARCHIVED
 }
