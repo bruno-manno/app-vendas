@@ -1,13 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { AdminDefaultHome } from "@prisma/client";
 import { adminHomePath } from "@/lib/adminPaths";
 
-export default function LoginPage() {
+function safeInternalPath(raw: string | null) {
+  if (!raw || !raw.startsWith("/")) return null;
+  if (raw.startsWith("//") || raw.includes("://")) return null;
+  return raw;
+}
+
+function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState("reseller@appvendas.com");
+  const searchParams = useSearchParams();
+  const [email, setEmail] = useState("reseller@example.com");
   const [password, setPassword] = useState("reseller123");
   const [error, setError] = useState("");
 
@@ -38,10 +45,20 @@ export default function LoginPage() {
       return;
     }
 
+    const next = safeInternalPath(searchParams.get("next"));
+
     if (data.role === "ADMIN") {
+      if (next?.startsWith("/admin")) {
+        router.push(next);
+        return;
+      }
       const home = data.adminDefaultHome ?? "DASHBOARD";
       router.push(adminHomePath(home));
     } else {
+      if (next?.startsWith("/reseller")) {
+        router.push(next);
+        return;
+      }
       router.push("/reseller/catalog");
     }
   }
@@ -50,8 +67,7 @@ export default function LoginPage() {
     <div className="mx-auto w-full max-w-sm p-6">
       <h1 className="text-xl font-semibold">Entrar</h1>
       <p className="mt-1 text-sm text-zinc-600">
-        Demo admin: admin@appvendas.com / admin123 — revendedora: reseller@appvendas.com /
-        reseller123
+        Demo admin: admin@example.com / admin123 — revendedora: reseller@example.com / reseller123
       </p>
       <form className="mt-4 space-y-3" onSubmit={onSubmit}>
         <input
@@ -73,5 +89,13 @@ export default function LoginPage() {
         </button>
       </form>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto w-full max-w-sm p-6 text-sm text-zinc-600">Carregando...</div>}>
+      <LoginForm />
+    </Suspense>
   );
 }

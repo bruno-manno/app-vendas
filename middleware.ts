@@ -34,6 +34,15 @@ function forbidden() {
   return response;
 }
 
+function redirectToLogin(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  url.pathname = "/login";
+  url.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
+  const response = NextResponse.redirect(url);
+  applySecurityHeaders(response);
+  return response;
+}
+
 function applySecurityHeaders(response: NextResponse) {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
@@ -49,6 +58,8 @@ function applySecurityHeaders(response: NextResponse) {
 function expectedRoleForPath(pathname: string): Role | null {
   if (pathname.startsWith("/api/admin/")) return "ADMIN";
   if (pathname.startsWith("/api/reseller/")) return "RESELLER";
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return "ADMIN";
+  if (pathname === "/reseller" || pathname.startsWith("/reseller/")) return "RESELLER";
   return null;
 }
 
@@ -57,7 +68,9 @@ export function middleware(request: NextRequest) {
   const forwardedHeaders = new Headers(request.headers);
   forwardedHeaders.set("x-request-id", requestId);
 
-  const expectedRole = expectedRoleForPath(request.nextUrl.pathname);
+  const pathname = request.nextUrl.pathname;
+  const isApi = pathname.startsWith("/api/");
+  const expectedRole = expectedRoleForPath(pathname);
   if (!expectedRole) {
     const response = NextResponse.next({
       request: {
@@ -71,20 +84,20 @@ export function middleware(request: NextRequest) {
 
   const token = request.cookies.get(AUTH_COOKIE)?.value;
   if (!token) {
-    const response = unauthorized();
+    const response = isApi ? unauthorized() : redirectToLogin(request);
     response.headers.set("x-request-id", requestId);
     return response;
   }
 
   const payload = verifyToken(token);
   if (!payload?.role) {
-    const response = unauthorized();
+    const response = isApi ? unauthorized() : redirectToLogin(request);
     response.headers.set("x-request-id", requestId);
     return response;
   }
 
   if (payload.role !== expectedRole) {
-    const response = forbidden();
+    const response = isApi ? forbidden() : redirectToLogin(request);
     response.headers.set("x-request-id", requestId);
     return response;
   }
@@ -99,5 +112,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*"],
+  matcher: ["/api/:path*", "/admin", "/admin/:path*", "/reseller", "/reseller/:path*"],
 };
