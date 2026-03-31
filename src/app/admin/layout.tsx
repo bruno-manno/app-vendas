@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { AdminLogoutButton } from "@/components/admin/AdminLogoutButton";
 
 const nav = [
   { href: "/admin/dashboard", label: "Dashboard" },
-  { href: "/admin/products", label: "Produtos" },
   { href: "/admin/orders", label: "Pedidos" },
-  { href: "/admin/balances", label: "Saldos" },
+  { href: "/admin/products", label: "Produtos" },
+  { href: "/admin/resellers", label: "Revendedores" },
+  { href: "/admin/payments", label: "Pagamentos" },
+  { href: "/admin/settings", label: "Configurações" },
 ];
 
 export default function AdminLayout({
@@ -28,8 +31,25 @@ export default function AdminLayout({
             {item.label}
           </Link>
         ))}
+        <div className="mt-2 md:mt-auto">
+          <AdminLogoutButton />
+        </div>
       </aside>
-      <main className="min-w-0 flex-1">{children}</main>
+      <main className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 px-2 py-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95 md:hidden">
+        <ul className="grid grid-cols-3 gap-1">
+          {nav.slice(0, 6).map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className="block rounded-lg px-1 py-2 text-center text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900"
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }
