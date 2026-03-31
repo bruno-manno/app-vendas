@@ -34,9 +34,32 @@ export async function findResellerOrders(
   });
 }
 
-export async function findAdminOrders(storeId: string, params: { skip: number; take: number }) {
+export type AdminOrderListFilters = {
+  status?: OrderStatus;
+  resellerId?: string;
+  from?: Date;
+  to?: Date;
+};
+
+export async function findAdminOrders(
+  storeId: string,
+  params: { skip: number; take: number },
+  filters?: AdminOrderListFilters,
+) {
+  const where: Prisma.OrderWhereInput = { storeId };
+  if (filters?.status) {
+    where.status = filters.status;
+  }
+  if (filters?.resellerId) {
+    where.resellerId = filters.resellerId;
+  }
+  if (filters?.from || filters?.to) {
+    where.createdAt = {};
+    if (filters.from) where.createdAt.gte = filters.from;
+    if (filters.to) where.createdAt.lte = filters.to;
+  }
   return db.order.findMany({
-    where: { storeId },
+    where,
     include: ADMIN_ORDER_INCLUDE,
     orderBy: { createdAt: "desc" },
     skip: params.skip,
@@ -44,14 +67,23 @@ export async function findAdminOrders(storeId: string, params: { skip: number; t
   });
 }
 
-export async function aggregateTopProducts(storeId: string, take: number) {
+export async function aggregateTopProducts(
+  storeId: string,
+  take: number,
+  period?: { from: Date; to: Date },
+) {
+  const orderWhere: Prisma.OrderWhereInput = {
+    storeId,
+    status: OrderStatus.PAID,
+  };
+  if (period) {
+    orderWhere.paidAt = { gte: period.from, lte: period.to };
+  }
+
   const rows = await db.orderItem.groupBy({
     by: ["variantId"],
     where: {
-      order: {
-        storeId,
-        status: { not: OrderStatus.CANCELLED },
-      },
+      order: orderWhere,
     },
     _sum: {
       quantity: true,
@@ -105,7 +137,7 @@ export async function findOrderByIdempotencyKey(
   });
 }
 
-export async function createPendingOrderWithItems(
+export async function createPaidOrderWithItems(
   tx: Prisma.TransactionClient,
   params: {
     resellerId: string;
@@ -118,15 +150,24 @@ export async function createPendingOrderWithItems(
       unitPrice: number;
       lineTotal: number;
     }>;
+    stripeCheckoutSessionId: string;
+    stripePaymentIntentId: string | null;
+    stripeFeeAmount: number | null;
+    paidAt: Date;
   },
 ) {
   return tx.order.create({
     data: {
       resellerId: params.resellerId,
       storeId: params.storeId,
-      status: OrderStatus.PENDING,
+      status: OrderStatus.PAID,
       totalAmount: new Prisma.Decimal(params.totalAmount),
       idempotencyKey: params.idempotencyKey,
+      stripeCheckoutSessionId: params.stripeCheckoutSessionId,
+      stripePaymentIntentId: params.stripePaymentIntentId,
+      stripeFeeAmount:
+        params.stripeFeeAmount != null ? new Prisma.Decimal(params.stripeFeeAmount) : null,
+      paidAt: params.paidAt,
       items: {
         create: params.resolvedItems.map((row) => ({
           variantId: row.variantId,
@@ -171,5 +212,67 @@ export async function updateOrderStatusMany(
   return tx.order.updateMany({
     where: { id: orderId, storeId },
     data: { status },
+  });
+}
+
+export async function findOrderByStripeSessionId(sessionId: string) {
+  return db.order.findFirst({
+    where: { stripeCheckoutSessionId: sessionId },
+    include: ORDER_WITH_ITEMS_INCLUDE,
+  });
+}
+
+export async function findOrderByIdForStore(storeId: string, orderId: string) {
+  return db.order.findFirst({
+    where: { id: orderId, storeId },
+    include: ADMIN_ORDER_INCLUDE,
+  });
+}
+
+/** Archive PAID orders whose createdAt is strictly before the given instant (e.g. start of month). */
+export async function archivePaidOrdersBefore(storeId: string, before: Date) {
+  return db.order.updateMany({
+    where: {
+      storeId,
+      status: OrderStatus.PAID,
+      createdAt: { lt: before },
+    },
+    data: { status: OrderStatus.ARCHIVED },
+  });
+}
+
+export type StripePaymentListFilter = {
+  from?: Date;
+  to?: Date;
+  resellerId?: string;
+};
+
+export async function findStripePaymentsForAdmin(
+  storeId: string,
+  filters: StripePaymentListFilter,
+  params: { skip: number; take: number },
+) {
+  const where: Prisma.OrderWhereInput = {
+    storeId,
+    stripeCheckoutSessionId: { not: null },
+    status: OrderStatus.PAID,
+  };
+  if (filters.resellerId) {
+    where.resellerId = filters.resellerId;
+  }
+  if (filters.from || filters.to) {
+    where.paidAt = {};
+    if (filters.from) where.paidAt.gte = filters.from;
+    if (filters.to) where.paidAt.lte = filters.to;
+  }
+
+  return db.order.findMany({
+    where,
+    include: {
+      reseller: { select: { id: true, name: true, email: true } },
+    },
+    orderBy: { paidAt: "desc" },
+    skip: params.skip,
+    take: params.take,
   });
 }

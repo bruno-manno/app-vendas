@@ -6,11 +6,17 @@ export const MAX_CREATE_ORDER_RETRIES = 3;
 export const STOCK_INSUFFICIENT_MSG = "Estoque insuficiente para este produto.";
 
 /** Statuses from which an order may transition to CANCELLED (stock restored). */
-export const CANCELLABLE_ORDER_STATUSES: OrderStatus[] = [OrderStatus.PENDING, OrderStatus.PREPARING];
+export const CANCELLABLE_ORDER_STATUSES: OrderStatus[] = [OrderStatus.PENDING, OrderStatus.PAID];
 
 export function assertOrderNotCancelled(status: OrderStatus) {
   if (status === OrderStatus.CANCELLED) {
     throw new AppError("CONFLICT", "Este pedido já foi cancelado.");
+  }
+}
+
+export function assertOrderNotArchived(status: OrderStatus) {
+  if (status === OrderStatus.ARCHIVED) {
+    throw new AppError("CONFLICT", "Este pedido está arquivado.");
   }
 }
 

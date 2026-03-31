@@ -20,9 +20,7 @@ export const checkoutSchema = z.object({
 });
 
 export const orderStatusPatchSchema = z.object({
-  status: z.nativeEnum(OrderStatus, {
-    message: "Status de pedido inválido.",
-  }),
+  status: z.union([z.literal(OrderStatus.CANCELLED), z.literal(OrderStatus.ARCHIVED)]),
 });
 
 export const variantStockPatchSchema = z.object({

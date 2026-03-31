@@ -1,32 +1,35 @@
 /**
  * Checkout: SERIALIZABLE transactions + bounded retries on P2034 (serialization failure).
- * Optional `idempotencyKey`: unique per store+reseller; concurrent duplicates reconcile via P2002.
+ * Paid orders are created after Stripe Checkout (webhook) or via `createPaidOrderAfterStripeCheckout`.
  */
 import { OrderStatus, Prisma } from "@prisma/client";
 import { AppError } from "@/core/errors";
 import { logEvent } from "@/lib/logger";
 import {
   aggregateCheckoutLines,
-  assertOrderNotCancelled,
   CANCELLABLE_ORDER_STATUSES,
   MAX_CREATE_ORDER_RETRIES,
   STOCK_INSUFFICIENT_MSG,
 } from "@/domain/order";
 import { db } from "@/server/db/client";
 import {
-  createPendingOrderWithItems,
+  createPaidOrderWithItems,
   findAdminOrders,
   findOrderByIdempotencyKey,
+  findOrderByIdForStore,
   findOrderWithAdminInclude,
   findOrderWithItemsByStore,
   findResellerOrders,
   updateOrderStatusMany,
 } from "@/server/repositories/order.repository";
+import type { AdminOrderListFilters } from "@/server/repositories/order.repository";
 import {
   decrementVariantStockIfSufficient,
   findVariantInStore,
   incrementVariantStock,
 } from "@/server/repositories/variant.repository";
+
+export type { AdminOrderListFilters };
 
 type CheckoutItem = {
   variantId: string;
@@ -37,17 +40,25 @@ export type CreateOrderOptions = {
   idempotencyKey?: string;
 };
 
-export async function createOrderForReseller(
+type StripeOrderMeta = {
+  sessionId: string;
+  paymentIntentId: string | null;
+  feeAmount: number | null;
+  paidAt: Date;
+};
+
+export async function createPaidOrderAfterStripeCheckout(
   storeId: string,
   resellerId: string,
   items: CheckoutItem[],
+  stripe: StripeOrderMeta,
   options?: CreateOrderOptions,
 ) {
   if (!items.length) {
     throw new AppError("BAD_REQUEST", "O carrinho está vazio.");
   }
 
-  const idempotencyKey = options?.idempotencyKey;
+  const idempotencyKey = options?.idempotencyKey ?? stripe.sessionId;
   if (idempotencyKey) {
     const existing = await findOrderByIdempotencyKey(storeId, resellerId, idempotencyKey);
     if (existing) {
@@ -105,12 +116,16 @@ export async function createOrderForReseller(
           }
 
           try {
-            const order = await createPendingOrderWithItems(tx, {
+            const order = await createPaidOrderWithItems(tx, {
               resellerId,
               storeId,
               totalAmount,
-              resolvedItems,
               idempotencyKey,
+              resolvedItems,
+              stripeCheckoutSessionId: stripe.sessionId,
+              stripePaymentIntentId: stripe.paymentIntentId,
+              stripeFeeAmount: stripe.feeAmount,
+              paidAt: stripe.paidAt,
             });
 
             logEvent("order.created", {
@@ -118,6 +133,7 @@ export async function createOrderForReseller(
               resellerId,
               itemCount: resolvedItems.length,
               totalAmount,
+              source: "stripe",
             });
 
             return order;
@@ -174,13 +190,23 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
       throw new AppError("NOT_FOUND", "Pedido não encontrado.");
     }
 
-    assertOrderNotCancelled(order.status);
+    if (order.status === OrderStatus.CANCELLED) {
+      throw new AppError("CONFLICT", "Este pedido já foi cancelado.");
+    }
+
+    if (order.status === OrderStatus.ARCHIVED) {
+      throw new AppError("CONFLICT", "Pedidos arquivados não podem ser alterados.");
+    }
+
+    if (newStatus !== OrderStatus.CANCELLED && newStatus !== OrderStatus.ARCHIVED) {
+      throw new AppError("BAD_REQUEST", "Atualização de status inválida.");
+    }
 
     if (newStatus === OrderStatus.CANCELLED) {
       if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
         throw new AppError(
           "CONFLICT",
-          "Apenas pedidos pendentes ou em preparação podem ser cancelados.",
+          "Apenas pedidos pendentes ou pagos podem ser cancelados.",
         );
       }
 
@@ -214,24 +240,28 @@ export async function setOrderStatus(storeId: string, orderId: string, newStatus
       return updated;
     }
 
-    const updatedCount = await updateOrderStatusMany(tx, storeId, orderId, newStatus);
-    if (updatedCount.count === 0) {
-      throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+    if (newStatus === OrderStatus.ARCHIVED) {
+      const updatedCount = await updateOrderStatusMany(tx, storeId, orderId, OrderStatus.ARCHIVED);
+      if (updatedCount.count === 0) {
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+      }
+
+      const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
+      if (!updated) {
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+      }
+
+      logEvent("order.status_changed", {
+        orderId,
+        resellerId: order.resellerId,
+        from: order.status,
+        to: OrderStatus.ARCHIVED,
+      });
+
+      return updated;
     }
 
-    const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
-    if (!updated) {
-      throw new AppError("NOT_FOUND", "Pedido não encontrado.");
-    }
-
-    logEvent("order.status_changed", {
-      orderId,
-      resellerId: order.resellerId,
-      from: order.status,
-      to: newStatus,
-    });
-
-    return updated;
+    throw new AppError("BAD_REQUEST", "Atualização de status inválida.");
   });
 }
 
@@ -243,6 +273,14 @@ export async function getResellerOrders(
   return findResellerOrders(storeId, resellerId, pagination);
 }
 
-export async function getAdminOrders(storeId: string, pagination: { skip: number; take: number }) {
-  return findAdminOrders(storeId, pagination);
+export async function getAdminOrders(
+  storeId: string,
+  pagination: { skip: number; take: number },
+  filters?: AdminOrderListFilters,
+) {
+  return findAdminOrders(storeId, pagination, filters);
+}
+
+export async function getAdminOrderById(storeId: string, orderId: string) {
+  return findOrderByIdForStore(storeId, orderId);
 }

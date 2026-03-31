@@ -8,6 +8,13 @@ const envSchema = z.object({
   JWT_AUDIENCE: z.string().trim().min(1).default("app-vendas-users"),
   NEXT_PUBLIC_WHATSAPP_NUMBER: z.string().optional(),
   WHATSAPP_NUMBER: z.string().optional(),
+  /** Stripe secret (test or live). Required for checkout and webhooks in environments that process payments. */
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  /** Public site URL for Stripe success/cancel redirects (e.g. http://localhost:3000). */
+  NEXT_PUBLIC_APP_URL: z.string().optional(),
+  /** Secret for cron / internal jobs (e.g. monthly order archiving). */
+  CRON_SECRET: z.string().optional(),
 });
 
 let parsedEnv: z.infer<typeof envSchema> | null = null;
@@ -51,4 +58,30 @@ export function getWhatsappNumberEnv() {
   const env = getEnv();
   const raw = env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? env.WHATSAPP_NUMBER ?? "";
   return raw.replace(/\D/g, "");
+}
+
+export function getStripeSecretKey() {
+  const key = getEnv().STRIPE_SECRET_KEY;
+  if (!key?.trim()) {
+    throw new Error("STRIPE_SECRET_KEY is not configured.");
+  }
+  return key.trim();
+}
+
+export function getStripeWebhookSecret() {
+  const secret = getEnv().STRIPE_WEBHOOK_SECRET;
+  if (!secret?.trim()) {
+    throw new Error("STRIPE_WEBHOOK_SECRET is not configured.");
+  }
+  return secret.trim();
+}
+
+export function getPublicAppUrl() {
+  const url = getEnv().NEXT_PUBLIC_APP_URL?.trim();
+  if (url) return url.replace(/\/$/, "");
+  return "http://localhost:3000";
+}
+
+export function getCronSecret() {
+  return getEnv().CRON_SECRET?.trim() ?? "";
 }

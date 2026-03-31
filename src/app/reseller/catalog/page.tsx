@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
 import { CartDrawer } from "@/components/CartDrawer";
 import type { Product, ResellerCartItem } from "@/lib/types";
@@ -14,7 +15,9 @@ function buildQuery(name: string, size: string, color: string) {
   return qs ? `?${qs}` : "";
 }
 
-export default function ResellerCatalogPage() {
+function ResellerCatalogContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<ResellerCartItem[]>([]);
   const [message, setMessage] = useState("");
@@ -45,6 +48,23 @@ export default function ResellerCatalogPage() {
     return () => clearTimeout(timer);
   }, [loadProducts]);
 
+  useEffect(() => {
+    const checkout = searchParams.get("checkout");
+    if (!checkout) return;
+    const t = setTimeout(() => {
+      if (checkout === "success") {
+        setMessage("Pagamento confirmado. Obrigada pela compra.");
+        setCart([]);
+        void loadProducts();
+        router.replace("/reseller/catalog", { scroll: false });
+      } else if (checkout === "cancelled") {
+        setMessage("Pagamento cancelado.");
+        router.replace("/reseller/catalog", { scroll: false });
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [searchParams, router, loadProducts]);
+
   function addToCart(item: ResellerCartItem) {
     setCart((prev) => {
       const index = prev.findIndex((entry) => entry.variantId === item.variantId);
@@ -56,23 +76,36 @@ export default function ResellerCatalogPage() {
   }
 
   async function checkout() {
-    const response = await fetch("/api/reseller/orders", {
+    setMessage("");
+    const idempotencyKey = crypto.randomUUID();
+    const response = await fetch("/api/reseller/checkout-session", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
+      },
       body: JSON.stringify({
         items: cart.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
+        idempotencyKey,
       }),
     });
 
+    const data = (await response.json()) as { error?: string; message?: string; url?: string };
+
     if (!response.ok) {
-      const data = await response.json();
-      setMessage(data.error ?? "Não foi possível finalizar o pedido.");
+      setMessage(
+        typeof data.message === "string"
+          ? data.message
+          : typeof data.error === "string"
+            ? data.error
+            : "Não foi possível iniciar o pagamento.",
+      );
       return;
     }
 
-    setCart([]);
-    setMessage("Pedido criado com sucesso.");
-    await loadProducts();
+    if (data.url) {
+      window.location.href = data.url;
+    }
   }
 
   return (
@@ -81,7 +114,7 @@ export default function ResellerCatalogPage() {
         <div className="mb-4">
           <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Catálogo</h1>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Selecione tamanho e cor e adicione ao carrinho.
+            Selecione tamanho e cor e adicione ao carrinho. O pagamento é feito com cartão (Stripe).
           </p>
         </div>
 
@@ -124,5 +157,13 @@ export default function ResellerCatalogPage() {
       </main>
       <CartDrawer items={cart} onCheckout={checkout} onClear={() => setCart([])} />
     </div>
+  );
+}
+
+export default function ResellerCatalogPage() {
+  return (
+    <Suspense fallback={<p className="p-4 text-sm text-zinc-600">Carregando catálogo…</p>}>
+      <ResellerCatalogContent />
+    </Suspense>
   );
 }
