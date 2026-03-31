@@ -19,6 +19,7 @@ function ResellerCartPage() {
   const searchParams = useSearchParams();
   const [items, setItems] = useState<ResellerCartItem[]>([]);
   const [ready, setReady] = useState(false);
+  const [goingCheckout, setGoingCheckout] = useState(false);
 
   useEffect(() => {
     startTransition(() => {
@@ -49,7 +50,7 @@ function ResellerCartPage() {
   if (!ready) {
     return (
       <div className="mx-auto max-w-3xl p-4">
-        <p className="text-sm text-zinc-600">Carregando...</p>
+        <p className="text-sm text-zinc-600">Carregando carrinho...</p>
       </div>
     );
   }
@@ -57,7 +58,7 @@ function ResellerCartPage() {
   return (
     <div className="mx-auto max-w-3xl p-4">
       <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Carrinho</h1>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Revise os itens antes de finalizar.</p>
+      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Revise os itens antes de finalizar o pedido.</p>
 
       {searchParams.get("checkout") === "cancelled" && (
         <p className="mt-3 text-sm text-amber-800 dark:text-amber-300" role="status">
@@ -138,10 +139,14 @@ function ResellerCartPage() {
             </Link>
             <button
               type="button"
-              className="inline-flex flex-1 items-center justify-center rounded-lg bg-zinc-900 px-4 py-3 text-sm font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
-              onClick={() => router.push("/reseller/checkout")}
+              disabled={goingCheckout}
+              className="inline-flex flex-1 items-center justify-center rounded-lg bg-zinc-900 px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+              onClick={() => {
+                setGoingCheckout(true);
+                router.push("/reseller/checkout");
+              }}
             >
-              Finalizar pedido
+              {goingCheckout ? "Carregando checkout..." : "Finalizar pedido"}
             </button>
           </div>
         </>
@@ -152,7 +157,7 @@ function ResellerCartPage() {
 
 export default function ResellerCartPageWithSuspense() {
   return (
-    <Suspense fallback={<p className="p-4 text-sm text-zinc-600">Carregando...</p>}>
+    <Suspense fallback={<p className="p-4 text-sm text-zinc-600">Carregando carrinho...</p>}>
       <ResellerCartPage />
     </Suspense>
   );

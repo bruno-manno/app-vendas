@@ -96,7 +96,7 @@ function ResellerOrdersContent() {
         </p>
       )}
 
-      {loading && <p className="text-sm text-zinc-600 dark:text-zinc-400">Carregando...</p>}
+      {loading && <p className="text-sm text-zinc-600 dark:text-zinc-400">Carregando pedidos...</p>}
 
       {loadError && (
         <p className="mb-3 text-sm text-red-700 dark:text-red-400" role="alert">
@@ -136,7 +136,7 @@ function ResellerOrdersContent() {
 
 export default function ResellerOrdersPage() {
   return (
-    <Suspense fallback={<p className="p-4 text-sm text-zinc-600">Carregando...</p>}>
+    <Suspense fallback={<p className="p-4 text-sm text-zinc-600">Carregando pedidos...</p>}>
       <ResellerOrdersContent />
     </Suspense>
   );

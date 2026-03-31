@@ -78,7 +78,7 @@ export default function ResellerCheckoutPage() {
   if (!ready) {
     return (
       <div className="mx-auto max-w-3xl p-4">
-        <p className="text-sm text-zinc-600">Carregando...</p>
+        <p className="text-sm text-zinc-600">Carregando checkout...</p>
       </div>
     );
   }
@@ -109,7 +109,7 @@ export default function ResellerCheckoutPage() {
       </button>
 
       <h1 className="mt-4 text-xl font-semibold text-zinc-900 dark:text-zinc-50">Confirmar pedido</h1>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Revise os itens e pague com cartão (Stripe).</p>
+      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Revise os itens e pague com cartão via Stripe.</p>
 
       {error && (
         <p className="mt-4 text-sm text-red-700 dark:text-red-400" role="alert">

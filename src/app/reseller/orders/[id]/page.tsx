@@ -11,6 +11,7 @@ type OrderDetail = {
   status: OrderStatus;
   totalAmount: unknown;
   createdAt: string;
+  cancelReason?: string | null;
   items: Array<{
     id: string;
     quantity: number;
@@ -40,6 +41,10 @@ export default function ResellerOrderDetailPage() {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState("CLIENTE_DESISTIU");
+  const [cancelOther, setCancelOther] = useState("");
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -77,7 +82,7 @@ export default function ResellerOrderDetailPage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl p-4">
-        <p className="text-sm text-zinc-600">Carregando...</p>
+        <p className="text-sm text-zinc-600">Carregando pedidos...</p>
       </div>
     );
   }
@@ -107,6 +112,19 @@ export default function ResellerOrderDetailPage() {
       </div>
       <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Data: {formatDate(order.createdAt)}</p>
       <p className="mt-1 text-sm font-semibold">Total: R$ {Number(order.totalAmount).toFixed(2)}</p>
+      {order.cancelReason ? (
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Motivo do cancelamento: {order.cancelReason}</p>
+      ) : null}
+
+      {order.status === "PENDING" ? (
+        <button
+          type="button"
+          className="mt-4 rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700"
+          onClick={() => setShowCancelModal(true)}
+        >
+          Cancelar pedido
+        </button>
+      ) : null}
 
       <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
         <table className="w-full min-w-[480px] text-left text-sm">
@@ -116,6 +134,7 @@ export default function ResellerOrderDetailPage() {
               <th className="px-3 py-2">Cor / Tamanho</th>
               <th className="px-3 py-2">Quantidade</th>
               <th className="px-3 py-2">Preço</th>
+              <th className="px-3 py-2">Subtotal</th>
             </tr>
           </thead>
           <tbody>
@@ -127,11 +146,75 @@ export default function ResellerOrderDetailPage() {
                 </td>
                 <td className="px-3 py-3">{item.quantity}</td>
                 <td className="px-3 py-3">R$ {Number(item.unitPrice).toFixed(2)}</td>
+                <td className="px-3 py-3">R$ {(Number(item.unitPrice) * item.quantity).toFixed(2)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {showCancelModal ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div className="w-full max-w-md rounded-xl bg-white p-4 dark:bg-zinc-950">
+            <h2 className="text-lg font-semibold">Cancelar pedido</h2>
+            <p className="mt-1 text-sm text-zinc-600">Selecione o motivo do cancelamento.</p>
+            <select
+              className="mt-3 w-full rounded-lg border p-2.5"
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+            >
+              <option value="CLIENTE_DESISTIU">Cliente desistiu</option>
+              <option value="ERRO_NO_PEDIDO">Erro no pedido</option>
+              <option value="PRODUTO_INDISPONIVEL">Produto indisponível</option>
+              <option value="OUTRO">Outro</option>
+            </select>
+            {cancelReason === "OUTRO" ? (
+              <input
+                className="mt-3 w-full rounded-lg border p-2.5"
+                value={cancelOther}
+                onChange={(e) => setCancelOther(e.target.value)}
+                placeholder="Descreva o motivo"
+              />
+            ) : null}
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="flex-1 rounded-lg border px-4 py-2.5 text-sm" onClick={() => setShowCancelModal(false)}>
+                Voltar
+              </button>
+              <button
+                type="button"
+                disabled={cancelling || (cancelReason === "OUTRO" && !cancelOther.trim())}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                onClick={async () => {
+                  setCancelling(true);
+                  try {
+                    const response = await fetch(`/api/reseller/orders/${id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        reason: cancelReason,
+                        customReason: cancelReason === "OUTRO" ? cancelOther : undefined,
+                      }),
+                    });
+                    const data = (await response.json()) as OrderDetail & { message?: string };
+                    if (!response.ok) {
+                      setError(data.message ?? "Erro ao cancelar pedido");
+                    } else {
+                      setOrder(data);
+                      setShowCancelModal(false);
+                    }
+                  } catch {
+                    setError("Erro ao cancelar pedido");
+                  } finally {
+                    setCancelling(false);
+                  }
+                }}
+              >
+                {cancelling ? "Cancelando..." : "Confirmar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

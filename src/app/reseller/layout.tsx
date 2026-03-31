@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 
 const nav = [
+  { href: "/reseller", label: "Dashboard" },
   { href: "/reseller/catalog", label: "Catálogo" },
   { href: "/reseller/cart", label: "Carrinho" },
   { href: "/reseller/orders", label: "Pedidos" },
-  { href: "/reseller/profile", label: "Perfil" },
+  { href: "/reseller/profile", label: "Perfil / Configurações" },
+  { href: "/reseller/logout", label: "Logout" },
 ];
 
 export default function ResellerLayout({
@@ -31,7 +33,7 @@ export default function ResellerLayout({
       </aside>
       <main className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 px-2 py-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95 md:hidden">
-        <ul className="grid grid-cols-4 gap-1">
+        <ul className="grid grid-cols-3 gap-1">
           {nav.map((item) => (
             <li key={item.href}>
               <Link

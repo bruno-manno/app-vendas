@@ -19,7 +19,7 @@ function displayBasePrice(product: Product): string {
 export function CatalogProductCard({ product }: Props) {
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-      <Link href={`/reseller/product/${product.id}`} className="relative block aspect-[4/3] w-full bg-zinc-100 dark:bg-zinc-900">
+      <Link href={`/reseller/catalog/${product.id}`} className="relative block aspect-[4/3] w-full bg-zinc-100 dark:bg-zinc-900">
         {product.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -37,7 +37,7 @@ export function CatalogProductCard({ product }: Props) {
         <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">{product.name}</h3>
         <p className="mt-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">{displayBasePrice(product)}</p>
         <Link
-          href={`/reseller/product/${product.id}`}
+          href={`/reseller/catalog/${product.id}`}
           className="mt-4 inline-flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
         >
           Ver produto
