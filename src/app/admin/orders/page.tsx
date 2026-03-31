@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type { OrderStatus } from "@prisma/client";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 
@@ -8,37 +9,59 @@ type AdminOrder = {
   id: string;
   status: OrderStatus;
   totalAmount: number;
-  reseller: { name: string; email: string };
+  reseller: { id: string; name: string; email: string };
 };
 
-const workflowStatuses: OrderStatus[] = ["PENDING", "PREPARING", "SHIPPED"];
+type ResellerOpt = { id: string; name: string; email: string };
 
-const statusLabel: Record<string, string> = {
-  PENDING: "Pendente",
-  PREPARING: "Preparando",
-  SHIPPED: "Enviado",
-  CANCELLED: "Cancelado",
-};
+const statusOptions: { value: "" | OrderStatus; label: string }[] = [
+  { value: "", label: "Todos" },
+  { value: "PENDING", label: "Pendente" },
+  { value: "PAID", label: "Pago" },
+  { value: "CANCELLED", label: "Cancelado" },
+  { value: "ARCHIVED", label: "Arquivado" },
+];
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null,
-  );
+  const [resellers, setResellers] = useState<ResellerOpt[]>([]);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"" | OrderStatus>("");
+  const [resellerId, setResellerId] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
 
-  async function loadOrders() {
-    const response = await fetch("/api/admin/orders");
+  const loadResellers = useCallback(async () => {
+    const res = await fetch("/api/admin/resellers");
+    const data: unknown = await res.json();
+    setResellers(Array.isArray(data) ? data : []);
+  }, []);
+
+  const loadOrders = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (statusFilter) params.set("status", statusFilter);
+    if (resellerId.trim()) params.set("resellerId", resellerId.trim());
+    if (from) params.set("from", new Date(from).toISOString());
+    if (to) params.set("to", new Date(`${to}T23:59:59.999`).toISOString());
+    const response = await fetch(`/api/admin/orders?${params.toString()}`);
     if (!response.ok) return;
     const data: unknown = await response.json();
     setOrders(Array.isArray(data) ? data : []);
-  }
+  }, [statusFilter, resellerId, from, to]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const t = setTimeout(() => {
+      void loadResellers();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [loadResellers]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
       void loadOrders();
     }, 0);
-    return () => clearTimeout(timer);
-  }, []);
+    return () => clearTimeout(t);
+  }, [loadOrders]);
 
   async function updateStatus(orderId: string, status: OrderStatus) {
     setFeedback(null);
@@ -64,18 +87,65 @@ export default function AdminOrdersPage() {
     await loadOrders();
   }
 
-  function canCancel(status: OrderStatus) {
-    return status === "PENDING" || status === "PREPARING";
-  }
-
   return (
     <div className="mx-auto w-full max-w-4xl p-4">
       <div className="mb-4">
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Pedidos</h1>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Atualize o status dos pedidos das revendedoras.
+          Filtre por status, período ou revendedora. Cancele ou arquive pedidos quando necessário.
         </p>
       </div>
+
+      <div className="mb-4 grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950 md:grid-cols-2">
+        <div>
+          <label className="text-xs font-medium">Status</label>
+          <select
+            className="mt-1 w-full rounded border p-2 text-sm"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "" | OrderStatus)}
+          >
+            {statusOptions.map((o) => (
+              <option key={o.label} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="text-xs font-medium">Revendedora</label>
+          <select
+            className="mt-1 w-full rounded border p-2 text-sm"
+            value={resellerId}
+            onChange={(e) => setResellerId(e.target.value)}
+          >
+            <option value="">Todas</option>
+            {resellers.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="text-xs font-medium">De</label>
+          <input
+            type="date"
+            className="mt-1 w-full rounded border p-2 text-sm"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="text-xs font-medium">Até</label>
+          <input
+            type="date"
+            className="mt-1 w-full rounded border p-2 text-sm"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </div>
+      </div>
+
       {feedback && (
         <p
           className={`mb-3 text-sm ${feedback.type === "ok" ? "text-emerald-600" : "text-red-600"}`}
@@ -84,45 +154,42 @@ export default function AdminOrdersPage() {
           {feedback.text}
         </p>
       )}
+
       <div className="space-y-2">
         {orders.map((order) => (
           <article key={order.id} className="rounded border p-3">
-            <div className="flex items-center justify-between">
-              <p className="text-sm">
-                #{order.id.slice(0, 8)} — {order.reseller.name}
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm">
+                  #{order.id.slice(0, 8)} — {order.reseller.name}
+                </p>
+                <Link href={`/admin/orders/${order.id}`} className="text-xs text-blue-600 hover:underline">
+                  Ver detalhes
+                </Link>
+              </div>
               <OrderStatusBadge status={order.status} />
             </div>
             <p className="mt-1 text-sm">Total: R$ {Number(order.totalAmount).toFixed(2)}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {workflowStatuses.map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  className="rounded border px-2 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-40"
-                  onClick={() => void updateStatus(order.id, status)}
-                  disabled={order.status === "CANCELLED"}
-                >
-                  {statusLabel[status]}
-                </button>
-              ))}
-              {order.status === "CANCELLED" ? (
-                <span className="text-xs text-zinc-500">Pedido cancelado.</span>
-              ) : canCancel(order.status) ? (
-                <button
-                  type="button"
-                  className="rounded border border-red-400 bg-red-950/40 px-3 py-1.5 text-xs font-medium text-red-100 hover:bg-red-950/60"
-                  onClick={() => void updateStatus(order.id, "CANCELLED")}
-                >
-                  Cancelar pedido
-                </button>
-              ) : (
-                <span
-                  className="max-w-xs text-xs text-zinc-500"
-                  title="Somente pedidos pendentes ou em preparação podem ser cancelados."
-                >
-                  Cancelamento indisponível (pedido já enviado).
-                </span>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {order.status !== "CANCELLED" && order.status !== "ARCHIVED" && (
+                <>
+                  {(order.status === "PENDING" || order.status === "PAID") && (
+                    <button
+                      type="button"
+                      className="rounded border border-red-400 px-2 py-1 text-xs text-red-700 dark:text-red-300"
+                      onClick={() => void updateStatus(order.id, "CANCELLED")}
+                    >
+                      Cancelar pedido
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="rounded border border-zinc-400 px-2 py-1 text-xs"
+                    onClick={() => void updateStatus(order.id, "ARCHIVED")}
+                  >
+                    Arquivar pedido
+                  </button>
+                </>
               )}
             </div>
           </article>
