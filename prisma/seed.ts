@@ -27,13 +27,14 @@ async function main() {
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@appvendas.com" },
-    update: {},
+    update: { adminDefaultHome: "DASHBOARD" },
     create: {
       storeId: defaultStore.id,
       name: "Admin",
       email: "admin@appvendas.com",
       passwordHash: adminPassword,
       role: UserRole.ADMIN,
+      adminDefaultHome: "DASHBOARD",
     },
   });
 
@@ -55,7 +56,9 @@ async function main() {
       name: "Dress Floral",
       slug: slugify("Dress Floral", "produto"),
       description: "Floral dress with lightweight fabric.",
-      imageUrl: null,
+      images: {
+        create: [{ url: "https://placehold.co/600x400/e2e8f0/64748b?text=Produto", sortOrder: 0 }],
+      },
       variants: {
         create: [
           { storeId: defaultStore.id, size: "P", color: "Blue", stockQuantity: 3, resellerPrice: 79.9 },
