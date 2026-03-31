@@ -23,6 +23,15 @@ type ResellerOrder = {
   }>;
 };
 
+const statusPriority: Record<OrderStatus, number> = {
+  SHIPPED: 0,
+  PAID: 1,
+  RECEIVED: 2,
+  CANCELLED: 3,
+  ARCHIVED: 4,
+  PENDING: 5,
+};
+
 function formatDate(iso: string) {
   try {
     return new Intl.DateTimeFormat("pt-BR", {
@@ -110,7 +119,9 @@ function ResellerOrdersContent() {
 
       {!loading && (
         <div className="space-y-3">
-          {orders.map((order) => (
+          {[...orders]
+            .sort((a, b) => statusPriority[a.status] - statusPriority[b.status])
+            .map((order) => (
             <Link
               key={order.id}
               href={`/reseller/orders/${order.id}`}

@@ -30,6 +30,7 @@ export default function AdminOrderDetailPage() {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [testStatus, setTestStatus] = useState<OrderStatus>("PAID");
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -51,11 +52,15 @@ export default function AdminOrderDetailPage() {
   }, [load]);
 
   async function updateStatus(status: OrderStatus) {
+    await updateStatusInternal(status, false);
+  }
+
+  async function updateStatusInternal(status: OrderStatus, force: boolean) {
     setFeedback(null);
     const res = await fetch(`/api/admin/orders/${id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, ...(force ? { force: true } : {}) }),
     });
     const json = (await res.json()) as { error?: string };
     if (!res.ok) {
@@ -64,6 +69,7 @@ export default function AdminOrderDetailPage() {
     }
     setFeedback({ type: "ok", text: "Pedido atualizado." });
     await load();
+    window.dispatchEvent(new Event("orders-attention-refresh"));
   }
 
   if (error || !order) {
@@ -124,13 +130,37 @@ export default function AdminOrderDetailPage() {
       </p>
 
       <div className="mt-6 flex flex-wrap gap-2">
-        {order.status !== "CANCELLED" && order.status !== "ARCHIVED" && (
+        {order.status !== "ARCHIVED" && (
           <>
-            {(order.status === "PENDING" || order.status === "PAID") && (
+            {order.status === "CANCELLED" && (
+              <button
+                type="button"
+                className="rounded-lg border border-amber-400 px-4 py-2 text-sm text-amber-700 dark:text-amber-300"
+                onClick={() => {
+                  if (!window.confirm("Deseja descancelar este pedido e voltar para pago?")) return;
+                  void updateStatus("PAID");
+                }}
+              >
+                Descancelar pedido
+              </button>
+            )}
+            {order.status === "PAID" && (
               <button
                 type="button"
                 className="rounded-lg border border-red-400 px-4 py-2 text-sm text-red-700 dark:text-red-300"
-                onClick={() => void updateStatus("CANCELLED")}
+                onClick={() => void updateStatus("SHIPPED")}
+              >
+                Marcar como enviado
+              </button>
+            )}
+            {order.status === "PAID" && (
+              <button
+                type="button"
+                className="rounded-lg border border-red-400 px-4 py-2 text-sm text-red-700 dark:text-red-300"
+                onClick={() => {
+                  if (!window.confirm("Tem certeza que deseja cancelar este pedido?")) return;
+                  void updateStatus("CANCELLED");
+                }}
               >
                 Cancelar pedido
               </button>
@@ -144,6 +174,39 @@ export default function AdminOrderDetailPage() {
             </button>
           </>
         )}
+      </div>
+
+      <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/30">
+        <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">
+          Modo teste (admin)
+        </p>
+        <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+          Permite forcar status para qualquer valor, ignorando regras normais.
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select
+            className="rounded border border-amber-300 bg-white px-2 py-1 text-xs dark:border-amber-800 dark:bg-zinc-900"
+            value={testStatus}
+            onChange={(e) => setTestStatus(e.target.value as OrderStatus)}
+          >
+            <option value="PENDING">Legado</option>
+            <option value="PAID">Pago</option>
+            <option value="SHIPPED">Enviado</option>
+            <option value="RECEIVED">Recebido</option>
+            <option value="CANCELLED">Cancelado</option>
+            <option value="ARCHIVED">Arquivado</option>
+          </select>
+          <button
+            type="button"
+            className="rounded border border-amber-400 px-2 py-1 text-xs text-amber-800 dark:text-amber-200"
+            onClick={() => {
+              if (!window.confirm("Aplicar mudança de status em modo teste?")) return;
+              void updateStatusInternal(testStatus, true);
+            }}
+          >
+            Aplicar status (teste)
+          </button>
+        </div>
       </div>
     </div>
   );

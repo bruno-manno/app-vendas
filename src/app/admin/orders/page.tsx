@@ -16,11 +16,21 @@ type ResellerOpt = { id: string; name: string; email: string };
 
 const statusOptions: { value: "" | OrderStatus; label: string }[] = [
   { value: "", label: "Todos" },
-  { value: "PENDING", label: "Pendente" },
   { value: "PAID", label: "Pago" },
+  { value: "SHIPPED", label: "Enviado" },
+  { value: "RECEIVED", label: "Recebido" },
   { value: "CANCELLED", label: "Cancelado" },
   { value: "ARCHIVED", label: "Arquivado" },
 ];
+
+const statusPriority: Record<OrderStatus, number> = {
+  PAID: 0,
+  SHIPPED: 1,
+  RECEIVED: 2,
+  CANCELLED: 3,
+  ARCHIVED: 4,
+  PENDING: 5,
+};
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -85,22 +95,21 @@ export default function AdminOrdersPage() {
 
     setFeedback({ type: "ok", text: "Pedido atualizado." });
     await loadOrders();
+    window.dispatchEvent(new Event("orders-attention-refresh"));
   }
 
   return (
     <div className="mx-auto w-full max-w-4xl p-4">
       <div className="mb-4">
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Pedidos</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Filtre por status, período ou revendedora. Cancele ou arquive pedidos quando necessário.
-        </p>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Pedidos pagos aparecem primeiro para agilizar expedição.</p>
       </div>
 
-      <div className="mb-4 grid gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950 md:grid-cols-2">
+      <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-950">
         <div>
-          <label className="text-xs font-medium">Status</label>
+          <label className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">Status</label>
           <select
-            className="mt-1 w-full rounded border p-2 text-sm"
+            className="mt-0.5 w-full rounded-md border px-1.5 py-1 text-[11px]"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as "" | OrderStatus)}
           >
@@ -112,9 +121,9 @@ export default function AdminOrdersPage() {
           </select>
         </div>
         <div>
-          <label className="text-xs font-medium">Revendedora</label>
+          <label className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">Vendedora</label>
           <select
-            className="mt-1 w-full rounded border p-2 text-sm"
+            className="mt-0.5 w-full rounded-md border px-1.5 py-1 text-[11px]"
             value={resellerId}
             onChange={(e) => setResellerId(e.target.value)}
           >
@@ -127,19 +136,19 @@ export default function AdminOrdersPage() {
           </select>
         </div>
         <div>
-          <label className="text-xs font-medium">De</label>
+          <label className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">De</label>
           <input
             type="date"
-            className="mt-1 w-full rounded border p-2 text-sm"
+            className="mt-0.5 w-full rounded-md border px-1.5 py-1 text-[11px]"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
           />
         </div>
         <div>
-          <label className="text-xs font-medium">Até</label>
+          <label className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">Até</label>
           <input
             type="date"
-            className="mt-1 w-full rounded border p-2 text-sm"
+            className="mt-0.5 w-full rounded-md border px-1.5 py-1 text-[11px]"
             value={to}
             onChange={(e) => setTo(e.target.value)}
           />
@@ -156,7 +165,9 @@ export default function AdminOrdersPage() {
       )}
 
       <div className="space-y-2">
-        {orders.map((order) => (
+        {[...orders]
+          .sort((a, b) => statusPriority[a.status] - statusPriority[b.status])
+          .map((order) => (
           <article key={order.id} className="rounded border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -171,13 +182,25 @@ export default function AdminOrdersPage() {
             </div>
             <p className="mt-1 text-sm">Total: R$ {Number(order.totalAmount).toFixed(2)}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {order.status !== "CANCELLED" && order.status !== "ARCHIVED" && (
+              {order.status !== "ARCHIVED" && (
                 <>
-                  {(order.status === "PENDING" || order.status === "PAID") && (
+                  {order.status === "PAID" && (
                     <button
                       type="button"
                       className="rounded border border-red-400 px-2 py-1 text-xs text-red-700 dark:text-red-300"
-                      onClick={() => void updateStatus(order.id, "CANCELLED")}
+                      onClick={() => void updateStatus(order.id, "SHIPPED")}
+                    >
+                      Marcar como enviado
+                    </button>
+                  )}
+                  {order.status === "PAID" && (
+                    <button
+                      type="button"
+                      className="rounded border border-red-400 px-2 py-1 text-xs text-red-700 dark:text-red-300"
+                      onClick={() => {
+                        if (!window.confirm("Tem certeza que deseja cancelar este pedido?")) return;
+                        void updateStatus(order.id, "CANCELLED");
+                      }}
                     >
                       Cancelar pedido
                     </button>
