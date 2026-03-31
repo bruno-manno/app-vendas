@@ -13,17 +13,32 @@ type Props = {
 export function ProductCreateForm({ onMessage, onCreated }: Props) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [basePrice, setBasePrice] = useState("");
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [variantRows, setVariantRows] = useState<VariantDraft[]>([emptyVariantRow()]);
   const [saving, setSaving] = useState(false);
 
-  function onImageFileChange(file: File | null) {
-    setImageFile(file);
-    setImagePreview((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return file ? URL.createObjectURL(file) : null;
+  function revokePreviews(urls: string[]) {
+    for (const u of urls) {
+      if (u.startsWith("blob:")) URL.revokeObjectURL(u);
+    }
+  }
+
+  function onImageFilesChange(files: FileList | null) {
+    if (!files?.length) return;
+    const added = Array.from(files);
+    setImageFiles((prev) => [...prev, ...added]);
+    setImagePreviews((prev) => [...prev, ...added.map((f) => URL.createObjectURL(f))]);
+  }
+
+  function removeImageAt(index: number) {
+    setImagePreviews((prev) => {
+      const u = prev[index];
+      if (u?.startsWith("blob:")) URL.revokeObjectURL(u);
+      return prev.filter((_, i) => i !== index);
     });
+    setImageFiles((prev) => prev.filter((_, i) => i !== index));
   }
 
   async function onCreateProduct(event: React.FormEvent<HTMLFormElement>) {
@@ -40,20 +55,17 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
         });
         return;
       }
-      if (variants.some((v) => Number.isNaN(v.stockQuantity) || v.stockQuantity < 0)) {
-        onMessage({ type: "err", text: "Estoque inválido nas variantes." });
-        return;
-      }
-      if (variants.some((v) => Number.isNaN(v.resellerPrice) || v.resellerPrice < 0)) {
-        onMessage({ type: "err", text: "Preço revendedora inválido nas variantes." });
+      if (imageFiles.length === 0) {
+        onMessage({ type: "err", text: "Envie pelo menos uma imagem." });
         return;
       }
 
-      let imageUrl: string | undefined;
-      if (imageFile) {
+      const imageUrls: string[] = [];
+      for (let i = 0; i < imageFiles.length; i += 1) {
+        const file = imageFiles[i];
         const fd = new FormData();
-        fd.append("file", imageFile);
-        fd.append("entityId", name);
+        fd.append("file", file);
+        fd.append("entityId", name || "novo-produto");
         const up = await fetch("/api/admin/upload", { method: "POST", body: fd });
         const upJson = (await up.json()) as { error?: string; imageUrl?: string };
         if (!up.ok) {
@@ -63,8 +75,11 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
           });
           return;
         }
-        if (upJson.imageUrl) imageUrl = upJson.imageUrl;
+        if (upJson.imageUrl) imageUrls.push(upJson.imageUrl);
       }
+
+      const basePriceNum =
+        basePrice.trim() === "" ? null : Number.parseFloat(basePrice.replace(",", "."));
 
       const createRes = await fetch("/api/admin/products", {
         method: "POST",
@@ -72,7 +87,8 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
         body: JSON.stringify({
           name,
           description: description || undefined,
-          imageUrl,
+          basePrice: basePriceNum,
+          images: imageUrls,
           variants,
         }),
       });
@@ -88,8 +104,10 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
 
       setName("");
       setDescription("");
-      setImageFile(null);
-      onImageFileChange(null);
+      setBasePrice("");
+      setImageFiles([]);
+      revokePreviews(imagePreviews);
+      setImagePreviews([]);
       setVariantRows([emptyVariantRow()]);
       onMessage({ type: "ok", text: "Produto criado com variantes." });
       await onCreated();
@@ -101,40 +119,72 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
   return (
     <form className="mb-8 space-y-3 rounded border p-4" onSubmit={onCreateProduct}>
       <h2 className="font-medium">Novo produto</h2>
-      <input
-        className="w-full rounded border p-2"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        placeholder="Nome do produto"
-        required
-      />
-      <textarea
-        className="w-full rounded border p-2"
-        value={description}
-        onChange={(event) => setDescription(event.target.value)}
-        placeholder="Descrição"
-      />
-
       <div>
-        <p className="mb-1 text-sm font-medium">Foto do produto</p>
+        <label className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">Nome</label>
         <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          className="text-sm"
-          onChange={(e) => onImageFileChange(e.target.files?.[0] ?? null)}
+          className="w-full rounded border p-2"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Nome do produto"
+          required
         />
-        {imagePreview && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={imagePreview}
-            alt=""
-            className="mt-2 h-32 w-32 rounded border object-cover"
-          />
-        )}
+      </div>
+      <div>
+        <label className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          Descrição (opcional)
+        </label>
+        <textarea
+          className="w-full rounded border p-2"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          placeholder="Descrição"
+        />
+      </div>
+      <div>
+        <label className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          Preço base (opcional)
+        </label>
+        <input
+          className="w-full rounded border p-2"
+          value={basePrice}
+          onChange={(e) => setBasePrice(e.target.value)}
+          placeholder="Preço"
+          inputMode="decimal"
+        />
       </div>
 
       <div>
-        <p className="mb-2 text-sm font-medium">Variantes (tamanho, cor, estoque, preço revendedora)</p>
+        <p className="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">Imagens do produto</p>
+        <p className="mb-2 text-xs text-zinc-500">A primeira imagem é a capa. Mínimo 1 imagem.</p>
+        <input
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          className="text-sm"
+          onChange={(e) => onImageFilesChange(e.target.files)}
+        />
+        <div className="mt-2 flex flex-wrap gap-2">
+          {imagePreviews.map((src, i) => (
+            <div key={`${src}-${i}`} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt="" className="h-20 w-20 rounded border object-cover" />
+              <button
+                type="button"
+                className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-xs text-white"
+                onClick={() => removeImageAt(i)}
+              >
+                ×
+              </button>
+              <p className="mt-1 text-center text-[10px] text-zinc-500">
+                {i === 0 ? "Principal" : `Imagem ${i + 1}`}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">Variantes</p>
         <VariantDraftEditor
           rows={variantRows}
           onAddRow={() => setVariantRows((prev) => [...prev, emptyVariantRow()])}
@@ -153,11 +203,11 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
       </div>
 
       <button
-        className="rounded bg-black px-3 py-2 text-white disabled:opacity-50"
+        className="rounded bg-black px-3 py-2 text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
         type="submit"
         disabled={saving}
       >
-        {saving ? "Salvando…" : "Criar produto com variantes"}
+        {saving ? "Salvando…" : "Salvar produto"}
       </button>
     </form>
   );

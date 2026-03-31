@@ -56,6 +56,7 @@ export default async function PublicCatalogPage({ params }: Props) {
             const minPrice = prices.length ? Math.min(...prices) : 0;
             const totalStock = product.variants.reduce((sum, v) => sum + v.stockQuantity, 0);
             const isOutOfStock = totalStock <= 0;
+            const coverUrl = product.images[0]?.url;
 
             return (
               <article
@@ -63,9 +64,9 @@ export default async function PublicCatalogPage({ params }: Props) {
                 className="flex h-full flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
               >
                 <div className="relative aspect-[3/2] w-full bg-zinc-100 dark:bg-zinc-900 sm:aspect-[4/3]">
-                  {product.imageUrl ? (
+                  {coverUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
+                    <img src={coverUrl} alt={product.name} className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full items-center justify-center text-sm text-zinc-500">Sem imagem</div>
                   )}

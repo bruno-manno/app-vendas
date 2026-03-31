@@ -21,7 +21,10 @@ export const createProductSchema = z.object({
     .trim()
     .min(2, { message: "O nome do produto deve ter pelo menos 2 caracteres." }),
   description: z.string({ message: "Descrição inválida." }).optional(),
-  imageUrl: imageUrlSchema.optional(),
+  basePrice: z.number().nonnegative().optional().nullable(),
+  images: z
+    .array(imageUrlSchema.refine((u) => u.length > 0, { message: "URL da imagem inválida." }))
+    .min(1, { message: "Adicione pelo menos uma imagem." }),
   variants: z
     .array(variantRowSchema)
     .min(1, { message: "Adicione pelo menos uma variante." }),
@@ -30,12 +33,12 @@ export const createProductSchema = z.object({
 export const updateProductSchema = z.object({
   name: z.string().min(2, { message: "O nome do produto deve ter pelo menos 2 caracteres." }).optional(),
   description: z.string().nullable().optional(),
-  imageUrl: imageUrlSchema.nullable().optional(),
+  basePrice: z.number().nonnegative().nullable().optional(),
   isActive: z.boolean().optional(),
-});
-
-export const productImageSchema = z.object({
-  imageUrl: imageUrlSchema.min(1, { message: "Informe a URL da imagem." }),
+  images: z
+    .array(imageUrlSchema.refine((u) => u.length > 0, { message: "URL da imagem inválida." }))
+    .min(1, { message: "Adicione pelo menos uma imagem." })
+    .optional(),
 });
 
 export const variantsUpsertSchema = z.object({

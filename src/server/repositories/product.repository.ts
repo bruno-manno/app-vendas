@@ -10,6 +10,11 @@ export type CreateVariantInput = {
   resellerPrice: number;
 };
 
+const PRODUCT_LIST_INCLUDE = {
+  variants: true,
+  images: { orderBy: { sortOrder: "asc" as const } },
+} as const;
+
 export async function generateUniqueProductSlug(
   tx: Prisma.TransactionClient,
   storeId: string,
@@ -53,10 +58,15 @@ export async function createProductWithVariants(
   input: {
     name: string;
     description?: string;
-    imageUrl?: string | null;
+    basePrice?: number | null;
+    images: string[];
     variants: CreateVariantInput[];
   },
 ) {
+  if (!input.images.length) {
+    throw new AppError("BAD_REQUEST", "Adicione pelo menos uma imagem.");
+  }
+
   return db.$transaction(async (tx) => {
     const slug = await generateUniqueProductSlug(tx, storeId, input.name);
 
@@ -66,7 +76,10 @@ export async function createProductWithVariants(
         name: input.name,
         slug,
         description: input.description ?? undefined,
-        imageUrl: input.imageUrl ?? undefined,
+        basePrice:
+          input.basePrice != null && !Number.isNaN(input.basePrice)
+            ? new Prisma.Decimal(input.basePrice)
+            : undefined,
         variants: {
           create: input.variants.map((v) => ({
             storeId,
@@ -76,8 +89,14 @@ export async function createProductWithVariants(
             resellerPrice: v.resellerPrice,
           })),
         },
+        images: {
+          create: input.images.map((url, index) => ({
+            url,
+            sortOrder: index,
+          })),
+        },
       },
-      include: { variants: true },
+      include: PRODUCT_LIST_INCLUDE,
     });
   });
 }
@@ -88,44 +107,51 @@ export async function updateProductById(
   input: {
     name?: string;
     description?: string | null;
-    imageUrl?: string | null;
+    basePrice?: number | null;
     isActive?: boolean;
+    images?: string[];
   },
 ) {
-  const result = await db.product.updateMany({
-    where: { id: productId, storeId },
-    data: input,
-  });
-  if (result.count === 0) {
-    throw new AppError("NOT_FOUND", "Produto não encontrado.");
+  if (input.images && input.images.length === 0) {
+    throw new AppError("BAD_REQUEST", "O produto deve ter pelo menos uma imagem.");
   }
+
+  await db.$transaction(async (tx) => {
+    const result = await tx.product.updateMany({
+      where: { id: productId, storeId },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.basePrice !== undefined
+          ? {
+              basePrice:
+                input.basePrice != null && !Number.isNaN(input.basePrice)
+                  ? new Prisma.Decimal(input.basePrice)
+                  : null,
+            }
+          : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      },
+    });
+    if (result.count === 0) {
+      throw new AppError("NOT_FOUND", "Produto não encontrado.");
+    }
+
+    if (input.images) {
+      await tx.productImage.deleteMany({ where: { productId } });
+      await tx.productImage.createMany({
+        data: input.images.map((url, index) => ({
+          productId,
+          url,
+          sortOrder: index,
+        })),
+      });
+    }
+  });
 
   const product = await db.product.findFirst({
     where: { id: productId, storeId },
-  });
-  if (!product) {
-    throw new AppError("NOT_FOUND", "Produto não encontrado.");
-  }
-  return product;
-}
-
-export async function findProductImageUrl(storeId: string, productId: string) {
-  return db.product.findFirst({
-    where: { id: productId, storeId },
-    select: { imageUrl: true },
-  });
-}
-
-export async function setProductImageUrl(storeId: string, productId: string, imageUrl: string) {
-  const updateResult = await db.product.updateMany({
-    where: { id: productId, storeId },
-    data: { imageUrl },
-  });
-  if (updateResult.count === 0) {
-    throw new AppError("NOT_FOUND", "Produto não encontrado.");
-  }
-  const product = await db.product.findFirst({
-    where: { id: productId, storeId },
+    include: PRODUCT_LIST_INCLUDE,
   });
   if (!product) {
     throw new AppError("NOT_FOUND", "Produto não encontrado.");
@@ -173,12 +199,22 @@ export async function upsertProductVariants(storeId: string, productId: string, 
 
     const updatedProduct = await tx.product.findFirst({
       where: { id: productId, storeId },
-      include: { variants: true },
+      include: PRODUCT_LIST_INCLUDE,
     });
     if (!updatedProduct) {
       throw new AppError("NOT_FOUND", "Produto não encontrado.");
     }
     return updatedProduct;
+  });
+}
+
+export async function findAdminCatalogProducts(storeId: string, params: { skip: number; take: number }) {
+  return db.product.findMany({
+    where: { storeId },
+    include: PRODUCT_LIST_INCLUDE,
+    orderBy: { createdAt: "desc" },
+    skip: params.skip,
+    take: params.take,
   });
 }
 
@@ -211,7 +247,7 @@ export async function findCatalogProducts(
 
   return db.product.findMany({
     where,
-    include: { variants: true },
+    include: PRODUCT_LIST_INCLUDE,
     orderBy: { createdAt: "desc" },
     skip: params.skip,
     take: params.take,
@@ -229,7 +265,7 @@ export async function findPublicCatalogProductsByStoreId(storeId: string) {
       id: true,
       name: true,
       slug: true,
-      imageUrl: true,
+      images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } },
       variants: {
         select: {
           resellerPrice: true,
@@ -248,8 +284,8 @@ export async function findPublicProductDetail(storeId: string, productSlug: stri
       id: true,
       name: true,
       description: true,
-      imageUrl: true,
       slug: true,
+      images: { orderBy: { sortOrder: "asc" }, select: { url: true } },
       variants: {
         select: {
           id: true,
@@ -264,12 +300,18 @@ export async function findPublicProductDetail(storeId: string, productSlug: stri
 }
 
 export async function findPublicProductMetadata(storeId: string, productSlug: string) {
-  return db.product.findFirst({
+  const row = await db.product.findFirst({
     where: { slug: productSlug, isActive: true, storeId },
     select: {
       name: true,
       description: true,
-      imageUrl: true,
+      images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } },
     },
   });
+  if (!row) return null;
+  return {
+    name: row.name,
+    description: row.description,
+    imageUrl: row.images[0]?.url ?? null,
+  };
 }

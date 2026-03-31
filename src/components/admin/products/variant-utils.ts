@@ -4,18 +4,28 @@ export function emptyVariantRow(): VariantDraft {
   return {
     size: "",
     color: "",
-    stockQuantity: "0",
-    resellerPrice: "0",
+    stockQuantity: "",
+    resellerPrice: "",
   };
 }
 
 export function parseVariantRows(rows: VariantDraft[]) {
   return rows
-    .map((row) => ({
-      size: row.size.trim(),
-      color: row.color.trim(),
-      stockQuantity: Number.parseInt(row.stockQuantity, 10),
-      resellerPrice: Number.parseFloat(String(row.resellerPrice).replace(",", ".")),
-    }))
-    .filter((row) => row.size.length > 0 && row.color.length > 0);
+    .map((row) => {
+      const stockTrim = row.stockQuantity.trim();
+      const priceTrim = row.resellerPrice.trim();
+      if (!row.size.trim() || !row.color.trim()) return null;
+      const stockQuantity = stockTrim === "" ? NaN : Number.parseInt(stockTrim, 10);
+      const resellerPrice =
+        priceTrim === "" ? NaN : Number.parseFloat(priceTrim.replace(",", "."));
+      return { size: row.size.trim(), color: row.color.trim(), stockQuantity, resellerPrice };
+    })
+    .filter(
+      (row): row is NonNullable<typeof row> =>
+        row !== null &&
+        !Number.isNaN(row.stockQuantity) &&
+        !Number.isNaN(row.resellerPrice) &&
+        row.stockQuantity >= 0 &&
+        row.resellerPrice >= 0,
+    );
 }

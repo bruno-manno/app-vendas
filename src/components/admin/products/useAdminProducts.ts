@@ -9,7 +9,7 @@ export function useAdminProducts() {
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const loadProducts = useCallback(async () => {
-    const response = await fetch("/api/products");
+    const response = await fetch("/api/admin/products");
     if (!response.ok) return;
     const data: unknown = await response.json();
     setProducts(Array.isArray(data) ? data : []);
@@ -34,17 +34,32 @@ export function useAdminProducts() {
         return;
       }
       if (!upJson.imageUrl) return;
+
+      const catalogRes = await fetch("/api/admin/products");
+      if (!catalogRes.ok) {
+        setMessage({ type: "err", text: "Não foi possível recarregar o catálogo." });
+        return;
+      }
+      const catalog = (await catalogRes.json()) as AdminCatalogProduct[];
+      const current = catalog.find((p) => p.id === productId);
+      const existing = current?.images?.length
+        ? [...current.images]
+        : current?.imageUrl
+          ? [current.imageUrl]
+          : [];
+      const nextImages = [...existing, upJson.imageUrl];
+
       const patch = await fetch(`/api/admin/products/${productId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageUrl: upJson.imageUrl }),
+        body: JSON.stringify({ images: nextImages }),
       });
       const patchJson = (await patch.json()) as { error?: string };
       if (!patch.ok) {
-        setMessage({ type: "err", text: patchJson.error ?? "Falha ao salvar a foto no produto." });
+        setMessage({ type: "err", text: patchJson.error ?? "Falha ao salvar as fotos no produto." });
         return;
       }
-      setMessage({ type: "ok", text: "Foto atualizada." });
+      setMessage({ type: "ok", text: "Imagem adicionada." });
       await loadProducts();
     },
     [loadProducts],

@@ -1,7 +1,12 @@
 import { mapRouteError, ok } from "@/lib/api";
 import { withAdminRoute } from "@/server/http/withRole";
-import { adminCreateProduct } from "@/server/controllers/admin/products.controller";
+import { adminCreateProduct, listAdminCatalog } from "@/server/controllers/admin/products.controller";
 import { zodFirstErrorMessage } from "@/server/validation/zod-helpers";
+
+export const GET = withAdminRoute(async (request, _context, user) => {
+  const products = await listAdminCatalog(request, user);
+  return ok(products);
+});
 
 export const POST = withAdminRoute(async (request, _context, user) => {
   try {

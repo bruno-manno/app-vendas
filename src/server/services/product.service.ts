@@ -1,11 +1,8 @@
-import { unlink } from "fs/promises";
-import path from "path";
 import { AppError } from "@/core/errors";
 import {
   createProductWithVariants as createProductWithVariantsRepo,
+  findAdminCatalogProducts,
   findCatalogProducts,
-  findProductImageUrl,
-  setProductImageUrl,
   updateProductById as updateProductByIdRepo,
   upsertProductVariants as upsertProductVariantsRepo,
   type CreateVariantInput,
@@ -18,12 +15,16 @@ export async function createProductWithVariants(
   input: {
     name: string;
     description?: string;
-    imageUrl?: string | null;
+    basePrice?: number | null;
+    images: string[];
     variants: CreateVariantInput[];
   },
 ) {
   if (!input.variants.length) {
     throw new AppError("BAD_REQUEST", "Adicione pelo menos uma variante.");
+  }
+  if (!input.images.length) {
+    throw new AppError("BAD_REQUEST", "Adicione pelo menos uma imagem.");
   }
 
   const seen = new Set<string>();
@@ -44,36 +45,12 @@ export async function updateProductById(
   input: {
     name?: string;
     description?: string | null;
-    imageUrl?: string | null;
+    basePrice?: number | null;
     isActive?: boolean;
+    images?: string[];
   },
 ) {
   return updateProductByIdRepo(storeId, productId, input);
-}
-
-export async function updateProductImage(storeId: string, productId: string, imageUrl: string) {
-  const productBeforeUpdate = await findProductImageUrl(storeId, productId);
-  if (!productBeforeUpdate) {
-    throw new AppError("NOT_FOUND", "Produto não encontrado.");
-  }
-
-  const product = await setProductImageUrl(storeId, productId, imageUrl);
-
-  const previousImageUrl = productBeforeUpdate.imageUrl;
-  const shouldDeletePreviousImage =
-    typeof previousImageUrl === "string" &&
-    previousImageUrl !== imageUrl &&
-    previousImageUrl.startsWith(`/uploads/${storeId}/`);
-
-  if (shouldDeletePreviousImage) {
-    const relativeFilePath = previousImageUrl.replace(/^\/+/, "");
-    const absoluteFilePath = path.join(process.cwd(), "public", relativeFilePath);
-    await unlink(absoluteFilePath).catch(() => {
-      // Ignore if file does not exist.
-    });
-  }
-
-  return product;
 }
 
 export async function upsertProductVariants(
@@ -84,6 +61,42 @@ export async function upsertProductVariants(
   return upsertProductVariantsRepo(storeId, productId, variants);
 }
 
+export type CatalogProductClient = {
+  id: string;
+  name: string;
+  description?: string | null;
+  basePrice: number | null;
+  imageUrl: string | null;
+  images: string[];
+  variants: Array<{
+    id: string;
+    size: string;
+    color: string;
+    stockQuantity: number;
+    resellerPrice: unknown;
+  }>;
+};
+
+function mapProductRow(p: {
+  id: string;
+  name: string;
+  description: string | null;
+  basePrice: unknown;
+  images: { url: string; sortOrder: number }[];
+  variants: CatalogProductClient["variants"];
+}): CatalogProductClient {
+  const urls = [...p.images].sort((a, b) => a.sortOrder - b.sortOrder).map((i) => i.url);
+  return {
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    basePrice: p.basePrice != null ? Number(p.basePrice) : null,
+    imageUrl: urls[0] ?? null,
+    images: urls,
+    variants: p.variants,
+  };
+}
+
 export async function getCatalogProducts(
   filters: {
     storeId: string;
@@ -92,6 +105,29 @@ export async function getCatalogProducts(
     color?: string;
   },
   pagination: { skip: number; take: number },
-) {
-  return findCatalogProducts(filters, pagination);
+): Promise<CatalogProductClient[]> {
+  const rows = await findCatalogProducts(filters, pagination);
+  return rows.map((p) =>
+    mapProductRow({
+      ...p,
+      basePrice: p.basePrice,
+      images: p.images,
+      variants: p.variants,
+    }),
+  );
+}
+
+export async function getAdminCatalogProducts(
+  storeId: string,
+  pagination: { skip: number; take: number },
+): Promise<CatalogProductClient[]> {
+  const rows = await findAdminCatalogProducts(storeId, pagination);
+  return rows.map((p) =>
+    mapProductRow({
+      ...p,
+      basePrice: p.basePrice,
+      images: p.images,
+      variants: p.variants,
+    }),
+  );
 }

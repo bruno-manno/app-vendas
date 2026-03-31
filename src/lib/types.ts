@@ -10,7 +10,9 @@ export type Product = {
   id: string;
   name: string;
   description?: string | null;
+  /** Primeira imagem (capa). */
   imageUrl?: string | null;
+  images?: string[];
   variants: ProductVariant[];
 };
 

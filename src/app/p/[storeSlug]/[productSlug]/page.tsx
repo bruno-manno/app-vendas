@@ -197,9 +197,9 @@ export default async function PublicProductPage({ params, searchParams }: Props)
 
       <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
         <div className="relative aspect-[4/3] w-full bg-zinc-100 dark:bg-zinc-900">
-          {product.imageUrl ? (
+          {product.images[0]?.url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
+            <img src={product.images[0].url} alt={product.name} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-zinc-500">Sem imagem</div>
           )}
