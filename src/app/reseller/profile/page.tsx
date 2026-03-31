@@ -160,7 +160,7 @@ export default function ResellerProfilePage() {
             <button
               type="button"
               onClick={() => void logout()}
-              className="mt-2 w-full rounded-lg border border-zinc-300 px-4 py-3 font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-900 sm:w-auto"
+              className="mt-2 w-full rounded-lg border border-red-300 bg-red-50 px-4 py-3 font-medium text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300 sm:w-auto"
             >
               Sair
             </button>

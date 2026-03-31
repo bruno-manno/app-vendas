@@ -47,6 +47,11 @@ export default function AdminSettingsPage() {
     setMessage({ type: "ok", text: "Configurações salvas." });
   }
 
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/login";
+  }
+
   if (loading) {
     return <p className="text-sm text-zinc-600">Carregando…</p>;
   }
@@ -92,9 +97,15 @@ export default function AdminSettingsPage() {
         </button>
       </section>
 
-      <p className="mt-6 text-sm text-zinc-500">
-        Use <strong>Sair</strong> no menu para encerrar a sessão.
-      </p>
+      <div className="mt-6">
+        <button
+          type="button"
+          onClick={() => void logout()}
+          className="w-full rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300 sm:w-auto"
+        >
+          Sair
+        </button>
+      </div>
     </div>
   );
 }
