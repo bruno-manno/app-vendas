@@ -22,7 +22,8 @@ export const checkoutSchema = z.object({
 });
 
 export const orderStatusPatchSchema = z.object({
-  status: z.union([z.literal(OrderStatus.CANCELLED), z.literal(OrderStatus.ARCHIVED)]),
+  status: z.nativeEnum(OrderStatus),
+  force: z.boolean().optional(),
 });
 
 export const resellerCancelSchema = z

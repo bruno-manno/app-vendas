@@ -35,11 +35,24 @@ export async function cancelResellerOrder(request: Request, user: SessionUser, o
   if (!current) {
     throw new AppError("NOT_FOUND", "Pedido não encontrado.");
   }
-  if (current.status !== OrderStatus.PENDING) {
-    throw new AppError("CONFLICT", "Apenas pedidos pendentes podem ser cancelados.");
+  if (current.status !== OrderStatus.PAID) {
+    throw new AppError("CONFLICT", "Apenas pedidos pagos podem ser cancelados.");
   }
   const body = resellerCancelSchema.parse(await parseJsonBody(request));
   const mappedReason =
     body.reason === "OUTRO" ? body.customReason ?? "Outro" : body.reason.replaceAll("_", " ");
   return setOrderStatus(storeId, orderId, OrderStatus.CANCELLED, mappedReason);
+}
+
+export async function markResellerOrderAsReceived(user: SessionUser, orderId: string) {
+  assertSelfAccess(user, user.id);
+  const storeId = getActorStoreId(user);
+  const current = await findResellerOrderById(storeId, user.id, orderId);
+  if (!current) {
+    throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+  }
+  if (current.status !== OrderStatus.SHIPPED) {
+    throw new AppError("CONFLICT", "Somente pedidos enviados podem ser marcados como recebidos.");
+  }
+  return setOrderStatus(storeId, orderId, OrderStatus.RECEIVED);
 }

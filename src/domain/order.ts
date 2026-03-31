@@ -6,7 +6,7 @@ export const MAX_CREATE_ORDER_RETRIES = 3;
 export const STOCK_INSUFFICIENT_MSG = "Estoque insuficiente para este produto.";
 
 /** Statuses from which an order may transition to CANCELLED (stock restored). */
-export const CANCELLABLE_ORDER_STATUSES: OrderStatus[] = [OrderStatus.PENDING, OrderStatus.PAID];
+export const CANCELLABLE_ORDER_STATUSES: OrderStatus[] = [OrderStatus.PAID];
 
 export function assertOrderNotCancelled(status: OrderStatus) {
   if (status === OrderStatus.CANCELLED) {

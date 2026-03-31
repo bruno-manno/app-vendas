@@ -1,4 +1,5 @@
 import { OrderStatus } from "@prisma/client";
+import { AppError } from "@/core/errors";
 import type { SessionUser } from "@/lib/auth";
 import { getActorStoreId } from "@/server/auth/permissions";
 import { parsePagination } from "@/server/http/pagination";
@@ -58,9 +59,12 @@ export async function getAdminOrder(_request: Request, orderId: string, user: Se
 }
 
 export async function patchAdminOrderStatus(request: Request, orderId: string, user: SessionUser) {
-  const { status } = orderStatusPatchSchema.parse(await parseJsonBody(request));
+  const { status, force } = orderStatusPatchSchema.parse(await parseJsonBody(request));
+  if (!force && status === OrderStatus.RECEIVED) {
+    throw new AppError("BAD_REQUEST", "Somente a vendedora pode marcar como recebido.");
+  }
   const storeId = getActorStoreId(user);
-  return setOrderStatus(storeId, orderId, status);
+  return setOrderStatus(storeId, orderId, status, undefined, { forceTransition: Boolean(force) });
 }
 
 export function parseOrderIdParams(raw: Record<string, string>) {

@@ -14,6 +14,12 @@ const RECENT_ORDER_INCLUDE = {
     },
   },
 } as const;
+const REVENUE_STATUSES: OrderStatus[] = [
+  OrderStatus.PAID,
+  OrderStatus.SHIPPED,
+  OrderStatus.RECEIVED,
+  OrderStatus.ARCHIVED,
+];
 
 export async function findRecentOrdersForDashboard(storeId: string, take: number) {
   return db.order.findMany({
@@ -38,7 +44,7 @@ export async function aggregateRevenueForPeriod(
   const rows = await db.order.aggregate({
     where: {
       storeId,
-      status: OrderStatus.PAID,
+      status: { in: REVENUE_STATUSES },
       ...paidRangeFilter,
     },
     _sum: {
@@ -53,7 +59,7 @@ export async function aggregateRevenueForPeriod(
       where: {
         order: {
           storeId,
-          status: OrderStatus.PAID,
+          status: { in: REVENUE_STATUSES },
           ...paidRangeFilter,
         },
       },
@@ -96,7 +102,7 @@ export async function rankResellersByPaidOrdersInRange(
     by: ["resellerId"],
     where: {
       storeId,
-      status: OrderStatus.PAID,
+      status: { in: REVENUE_STATUSES },
       ...paidRangeFilter,
     },
     _sum: { totalAmount: true },

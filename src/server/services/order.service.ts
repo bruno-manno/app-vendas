@@ -191,6 +191,7 @@ export async function setOrderStatus(
   orderId: string,
   newStatus: OrderStatus,
   cancelReason?: string,
+  options?: { forceTransition?: boolean },
 ) {
   return db.$transaction(async (tx) => {
     const order = await findOrderWithItemsByStore(tx, storeId, orderId);
@@ -199,23 +200,86 @@ export async function setOrderStatus(
       throw new AppError("NOT_FOUND", "Pedido não encontrado.");
     }
 
-    if (order.status === OrderStatus.CANCELLED) {
-      throw new AppError("CONFLICT", "Este pedido já foi cancelado.");
+    if (options?.forceTransition) {
+      const updatedCount = await updateOrderStatusMany(
+        tx,
+        storeId,
+        orderId,
+        newStatus,
+        newStatus === OrderStatus.CANCELLED ? cancelReason ?? "AJUSTE MANUAL (TESTE)" : null,
+      );
+      if (updatedCount.count === 0) {
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+      }
+      const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
+      if (!updated) {
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+      }
+      return updated;
     }
 
     if (order.status === OrderStatus.ARCHIVED) {
       throw new AppError("CONFLICT", "Pedidos arquivados não podem ser alterados.");
     }
 
-    if (newStatus !== OrderStatus.CANCELLED && newStatus !== OrderStatus.ARCHIVED) {
+    if (
+      newStatus !== OrderStatus.CANCELLED &&
+      newStatus !== OrderStatus.ARCHIVED &&
+      newStatus !== OrderStatus.SHIPPED &&
+      newStatus !== OrderStatus.RECEIVED &&
+      newStatus !== OrderStatus.PAID
+    ) {
       throw new AppError("BAD_REQUEST", "Atualização de status inválida.");
+    }
+
+    if (newStatus === OrderStatus.PAID) {
+      if (order.status !== OrderStatus.CANCELLED) {
+        throw new AppError("CONFLICT", "Somente pedidos cancelados podem ser descancelados.");
+      }
+
+      for (const item of order.items) {
+        const updateResult = await decrementVariantStockIfSufficient(
+          tx,
+          storeId,
+          item.variantId,
+          item.quantity,
+        );
+        if (updateResult.count === 0) {
+          throw new AppError(
+            "CONFLICT",
+            "Sem estoque para descancelar este pedido. Reponha o estoque e tente novamente.",
+          );
+        }
+      }
+
+      const updatedCount = await updateOrderStatusMany(
+        tx,
+        storeId,
+        orderId,
+        OrderStatus.PAID,
+        null,
+      );
+      if (updatedCount.count === 0) {
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+      }
+
+      const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
+      if (!updated) {
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+      }
+
+      return updated;
+    }
+
+    if (order.status === OrderStatus.CANCELLED) {
+      throw new AppError("CONFLICT", "Pedido cancelado só pode ser descancelado.");
     }
 
     if (newStatus === OrderStatus.CANCELLED) {
       if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
         throw new AppError(
           "CONFLICT",
-          "Apenas pedidos pendentes ou pagos podem ser cancelados.",
+          "Apenas pedidos pagos podem ser cancelados.",
         );
       }
 
@@ -273,6 +337,32 @@ export async function setOrderStatus(
         to: OrderStatus.ARCHIVED,
       });
 
+      return updated;
+    }
+
+    if (newStatus === OrderStatus.SHIPPED) {
+      if (order.status !== OrderStatus.PAID) {
+        throw new AppError("CONFLICT", "Apenas pedidos pagos podem ser marcados como enviados.");
+      }
+      const updatedCount = await updateOrderStatusMany(tx, storeId, orderId, OrderStatus.SHIPPED);
+      if (updatedCount.count === 0) {
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+      }
+      const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
+      if (!updated) throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+      return updated;
+    }
+
+    if (newStatus === OrderStatus.RECEIVED) {
+      if (order.status !== OrderStatus.SHIPPED) {
+        throw new AppError("CONFLICT", "Apenas pedidos enviados podem ser marcados como recebidos.");
+      }
+      const updatedCount = await updateOrderStatusMany(tx, storeId, orderId, OrderStatus.RECEIVED);
+      if (updatedCount.count === 0) {
+        throw new AppError("NOT_FOUND", "Pedido não encontrado.");
+      }
+      const updated = await findOrderWithAdminInclude(tx, storeId, orderId);
+      if (!updated) throw new AppError("NOT_FOUND", "Pedido não encontrado.");
       return updated;
     }
 

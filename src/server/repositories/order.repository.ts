@@ -1,6 +1,13 @@
 import { OrderStatus, Prisma } from "@prisma/client";
 import { db } from "@/server/db/client";
 
+const PAID_FLOW_STATUSES: OrderStatus[] = [
+  OrderStatus.PAID,
+  OrderStatus.SHIPPED,
+  OrderStatus.RECEIVED,
+  OrderStatus.ARCHIVED,
+];
+
 export const ORDER_WITH_ITEMS_INCLUDE = {
   items: {
     include: {
@@ -81,7 +88,7 @@ export async function aggregateTopProducts(
 ) {
   const orderWhere: Prisma.OrderWhereInput = {
     storeId,
-    status: OrderStatus.PAID,
+    status: { in: PAID_FLOW_STATUSES },
   };
   if (period) {
     orderWhere.OR = [
@@ -222,11 +229,11 @@ export async function updateOrderStatusMany(
   storeId: string,
   orderId: string,
   status: OrderStatus,
-  cancelReason?: string,
+  cancelReason?: string | null,
 ) {
   return tx.order.updateMany({
     where: { id: orderId, storeId },
-    data: { status, ...(cancelReason ? { cancelReason } : {}) },
+    data: { status, ...(cancelReason !== undefined ? { cancelReason } : {}) },
   });
 }
 
@@ -244,12 +251,12 @@ export async function findOrderByIdForStore(storeId: string, orderId: string) {
   });
 }
 
-/** Archive PAID orders whose createdAt is strictly before the given instant (e.g. start of month). */
+/** Archive orders in paid flow whose createdAt is strictly before the given instant (e.g. start of month). */
 export async function archivePaidOrdersBefore(storeId: string, before: Date) {
   return db.order.updateMany({
     where: {
       storeId,
-      status: OrderStatus.PAID,
+      status: { in: PAID_FLOW_STATUSES },
       createdAt: { lt: before },
     },
     data: { status: OrderStatus.ARCHIVED },
@@ -270,7 +277,7 @@ export async function findStripePaymentsForAdmin(
   const where: Prisma.OrderWhereInput = {
     storeId,
     stripeCheckoutSessionId: { not: null },
-    status: OrderStatus.PAID,
+    status: { in: PAID_FLOW_STATUSES },
   };
   if (filters.resellerId) {
     where.resellerId = filters.resellerId;
