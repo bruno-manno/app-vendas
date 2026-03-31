@@ -1,13 +1,13 @@
 import type { SessionUser } from "@/lib/auth";
 import { getActorStoreId } from "@/server/auth/permissions";
 import { parsePagination } from "@/server/http/pagination";
-import { listResellers } from "@/server/services/user.service";
+import { listResellersDetailed } from "@/server/services/user.service";
 import { idParamSchema } from "@/server/validation/schemas";
 
 export async function listAdminResellers(request: Request, user: SessionUser) {
   const storeId = getActorStoreId(user);
   const pagination = parsePagination(request.url);
-  return listResellers(storeId, {
+  return listResellersDetailed(storeId, {
     skip: pagination.skip,
     take: pagination.limit,
   });

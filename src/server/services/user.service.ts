@@ -3,11 +3,19 @@ import {
   ensureUniqueResellerSlug,
   findResellerBySlug,
   findResellers,
+  findResellersWithStats,
   updateResellerProfile,
 } from "@/server/repositories/user.repository";
 
 export async function listResellers(storeId: string, pagination: { skip: number; take: number }) {
   return findResellers(storeId, pagination);
+}
+
+export async function listResellersDetailed(
+  storeId: string,
+  pagination: { skip: number; take: number },
+) {
+  return findResellersWithStats(storeId, pagination);
 }
 
 export async function getResellerBySlug(storeId: string, slug: string) {

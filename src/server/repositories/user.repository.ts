@@ -1,6 +1,13 @@
-import { UserRole } from "@prisma/client";
+import { OrderStatus, UserRole } from "@prisma/client";
 import { db } from "@/server/db/client";
 import { slugify } from "@/lib/slug";
+
+const COMMISSION_ORDER_STATUSES: OrderStatus[] = [
+  OrderStatus.PAID,
+  OrderStatus.SHIPPED,
+  OrderStatus.RECEIVED,
+  OrderStatus.ARCHIVED,
+];
 
 export async function findResellers(storeId: string, params: { skip: number; take: number }) {
   return db.user.findMany({
@@ -9,6 +16,75 @@ export async function findResellers(storeId: string, params: { skip: number; tak
     orderBy: { createdAt: "asc" },
     skip: params.skip,
     take: params.take,
+  });
+}
+
+export async function findResellersWithStats(
+  storeId: string,
+  params: { skip: number; take: number },
+) {
+  const resellers = await db.user.findMany({
+    where: { storeId, role: UserRole.RESELLER },
+    select: { id: true, name: true, email: true, resellerSlug: true },
+    orderBy: { createdAt: "asc" },
+    skip: params.skip,
+    take: params.take,
+  });
+
+  const resellerIds = resellers.map((r) => r.id);
+  if (!resellerIds.length) return [];
+
+  const orderAgg = await db.order.groupBy({
+    by: ["resellerId"],
+    where: {
+      storeId,
+      resellerId: { in: resellerIds },
+      status: { in: COMMISSION_ORDER_STATUSES },
+    },
+    _count: { id: true },
+    _sum: { totalAmount: true },
+  });
+
+  const latestStripeByReseller = await db.order.findMany({
+    where: {
+      storeId,
+      resellerId: { in: resellerIds },
+      stripePaymentIntentId: { not: null },
+      status: { in: COMMISSION_ORDER_STATUSES },
+    },
+    select: {
+      resellerId: true,
+      stripePaymentIntentId: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const aggMap = new Map(
+    orderAgg.map((row) => [
+      row.resellerId,
+      {
+        salesCount: Number(row._count?.id ?? 0),
+        gross: Number(row._sum?.totalAmount ?? 0),
+      },
+    ]),
+  );
+
+  const stripeMap = new Map<string, string>();
+  for (const row of latestStripeByReseller) {
+    if (!stripeMap.has(row.resellerId) && row.stripePaymentIntentId) {
+      stripeMap.set(row.resellerId, row.stripePaymentIntentId);
+    }
+  }
+
+  return resellers.map((reseller) => {
+    const agg = aggMap.get(reseller.id) ?? { salesCount: 0, gross: 0 };
+    return {
+      ...reseller,
+      salesCount: agg.salesCount,
+      commissionTotal: agg.gross * 0.1,
+      stripeCode: stripeMap.get(reseller.id) ?? null,
+    };
   });
 }
 
