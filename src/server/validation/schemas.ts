@@ -12,12 +12,10 @@ export { loginSchema } from "@/server/validation/auth";
 export {
   catalogQuerySchema,
   createProductSchema,
-  productImageSchema,
   updateProductSchema,
   variantsUpsertSchema,
 } from "@/server/validation/product";
 export { checkoutSchema, orderStatusPatchSchema, variantStockPatchSchema } from "@/server/validation/order";
-export { paymentCreateSchema } from "@/server/validation/payment";
 export {
   DEFAULT_PAGE,
   DEFAULT_PAGE_LIMIT,
