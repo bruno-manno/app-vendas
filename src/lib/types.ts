@@ -10,6 +10,8 @@ export type Product = {
   id: string;
   name: string;
   description?: string | null;
+  /** Preço base (opcional); exibição pode usar preço mínimo das variantes. */
+  basePrice?: number | null;
   /** Primeira imagem (capa). */
   imageUrl?: string | null;
   images?: string[];
@@ -17,6 +19,7 @@ export type Product = {
 };
 
 export type ResellerCartItem = {
+  productId: string;
   variantId: string;
   productName: string;
   size: string;

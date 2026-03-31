@@ -69,8 +69,8 @@ export async function createStripeCheckoutSessionForReseller(
     mode: "payment",
     payment_method_types: ["card"],
     line_items: lineItems,
-    success_url: `${base}/reseller/catalog?checkout=success`,
-    cancel_url: `${base}/reseller/catalog?checkout=cancelled`,
+    success_url: `${base}/reseller/orders?checkout=success`,
+    cancel_url: `${base}/reseller/cart?checkout=cancelled`,
     client_reference_id: resellerId,
     metadata: {
       storeId,
@@ -84,7 +84,8 @@ export async function createStripeCheckoutSessionForReseller(
     throw new AppError("INTERNAL_ERROR", "Não foi possível iniciar o pagamento.");
   }
 
-  return { url: session.url, sessionId: session.id };
+  const checkoutUrl = session.url;
+  return { url: checkoutUrl, checkoutUrl, sessionId: session.id };
 }
 
 export async function handleStripeWebhook(rawBody: string, signature: string | null) {
@@ -170,24 +171,35 @@ async function fulfillCheckoutSession(sessionId: string) {
 
   const paidAt = new Date();
 
-  const order = await createPaidOrderAfterStripeCheckout(
-    storeId,
-    resellerId,
-    items,
-    {
+  try {
+    const order = await createPaidOrderAfterStripeCheckout(
+      storeId,
+      resellerId,
+      items,
+      {
+        sessionId: session.id,
+        paymentIntentId,
+        feeAmount,
+        paidAt,
+      },
+      { idempotencyKey: idempotencyKey || session.id },
+    );
+
+    logEvent("stripe.checkout.fulfilled", {
+      orderId: order.id,
       sessionId: session.id,
-      paymentIntentId,
-      feeAmount,
-      paidAt,
-    },
-    { idempotencyKey: idempotencyKey || session.id },
-  );
+      resellerId,
+    });
 
-  logEvent("stripe.checkout.fulfilled", {
-    orderId: order.id,
-    sessionId: session.id,
-    resellerId,
-  });
-
-  return order;
+    return order;
+  } catch (err) {
+    const code = err instanceof AppError ? err.code : "UNKNOWN";
+    logError("stripe.checkout.fulfill_failed", err, {
+      sessionId: session.id,
+      storeId,
+      resellerId,
+      code,
+    });
+    throw err;
+  }
 }
