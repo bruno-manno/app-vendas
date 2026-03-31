@@ -34,6 +34,13 @@ export async function findResellerOrders(
   });
 }
 
+export async function findResellerOrderById(storeId: string, resellerId: string, orderId: string) {
+  return db.order.findFirst({
+    where: { id: orderId, storeId, resellerId },
+    include: ORDER_WITH_ITEMS_INCLUDE,
+  });
+}
+
 export type AdminOrderListFilters = {
   status?: OrderStatus;
   resellerId?: string;

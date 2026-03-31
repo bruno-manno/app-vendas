@@ -2,6 +2,7 @@ import { AppError } from "@/core/errors";
 import {
   createProductWithVariants as createProductWithVariantsRepo,
   findAdminCatalogProducts,
+  findCatalogProductById,
   findCatalogProducts,
   updateProductById as updateProductByIdRepo,
   upsertProductVariants as upsertProductVariantsRepo,
@@ -115,6 +116,20 @@ export async function getCatalogProducts(
       variants: p.variants,
     }),
   );
+}
+
+export async function getCatalogProductById(
+  storeId: string,
+  productId: string,
+): Promise<CatalogProductClient | null> {
+  const row = await findCatalogProductById(storeId, productId);
+  if (!row) return null;
+  return mapProductRow({
+    ...row,
+    basePrice: row.basePrice,
+    images: row.images,
+    variants: row.variants,
+  });
 }
 
 export async function getAdminCatalogProducts(

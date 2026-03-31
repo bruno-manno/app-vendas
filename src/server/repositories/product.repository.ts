@@ -254,6 +254,17 @@ export async function findCatalogProducts(
   });
 }
 
+export async function findCatalogProductById(storeId: string, productId: string) {
+  return db.product.findFirst({
+    where: {
+      id: productId,
+      storeId,
+      isActive: true,
+    },
+    include: PRODUCT_LIST_INCLUDE,
+  });
+}
+
 /** Public catalog listing: active products with variant price/stock summaries. */
 export async function findPublicCatalogProductsByStoreId(storeId: string) {
   return db.product.findMany({
