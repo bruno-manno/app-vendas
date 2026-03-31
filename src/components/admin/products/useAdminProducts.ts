@@ -35,24 +35,10 @@ export function useAdminProducts() {
       }
       if (!upJson.imageUrl) return;
 
-      const catalogRes = await fetch("/api/admin/products");
-      if (!catalogRes.ok) {
-        setMessage({ type: "err", text: "Não foi possível recarregar o catálogo." });
-        return;
-      }
-      const catalog = (await catalogRes.json()) as AdminCatalogProduct[];
-      const current = catalog.find((p) => p.id === productId);
-      const existing = current?.images?.length
-        ? [...current.images]
-        : current?.imageUrl
-          ? [current.imageUrl]
-          : [];
-      const nextImages = [...existing, upJson.imageUrl];
-
-      const patch = await fetch(`/api/admin/products/${productId}`, {
+      const patch = await fetch(`/api/admin/products/${productId}/images`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ images: nextImages }),
+        body: JSON.stringify({ imageUrl: upJson.imageUrl }),
       });
       const patchJson = (await patch.json()) as { error?: string };
       if (!patch.ok) {
@@ -77,7 +63,7 @@ export function useAdminProducts() {
         return;
       }
       const res = await fetch(`/api/admin/products/${productId}/variants`, {
-        method: "POST",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ variants }),
       });
@@ -92,6 +78,77 @@ export function useAdminProducts() {
     [loadProducts],
   );
 
+  const updateProduct = useCallback(
+    async (
+      productId: string,
+      payload: {
+        name: string;
+        description: string | null;
+        basePrice: number | null;
+        costPrice?: number | null;
+        images?: string[];
+      },
+    ) => {
+      setMessage(null);
+      const res = await fetch(`/api/admin/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setMessage({ type: "err", text: json.error ?? "Não foi possível salvar o produto." });
+        return;
+      }
+      setMessage({ type: "ok", text: "Produto atualizado." });
+      await loadProducts();
+    },
+    [loadProducts],
+  );
+
+  const increaseVariantStock = useCallback(
+    async (variantId: string, quantity: number) => {
+      setMessage(null);
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        setMessage({ type: "err", text: "Informe uma quantidade válida de peças." });
+        return;
+      }
+      const res = await fetch(`/api/admin/variants/${variantId}/stock`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "increase", quantity }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setMessage({ type: "err", text: json.error ?? "Não foi possível atualizar o estoque." });
+        return;
+      }
+      setMessage({ type: "ok", text: "Estoque atualizado." });
+      await loadProducts();
+    },
+    [loadProducts],
+  );
+
+  const deleteProduct = useCallback(
+    async (productId: string) => {
+      setMessage(null);
+      const res = await fetch(`/api/admin/products/${productId}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json()) as { error?: string; message?: string };
+      if (!res.ok) {
+        setMessage({
+          type: "err",
+          text: json.message ?? json.error ?? "Não foi possível deletar o produto.",
+        });
+        return;
+      }
+      setMessage({ type: "ok", text: "Produto deletado." });
+      await loadProducts();
+    },
+    [loadProducts],
+  );
+
   return {
     products,
     loadProducts,
@@ -99,5 +156,8 @@ export function useAdminProducts() {
     setMessage,
     uploadProductImage,
     addVariantsToProduct,
+    updateProduct,
+    increaseVariantStock,
+    deleteProduct,
   };
 }

@@ -10,6 +10,7 @@ import {
 } from "@/server/validation/schemas";
 import {
   createProductWithVariants,
+  deleteProductById,
   getAdminCatalogProducts,
   updateProductById,
   upsertProductVariants,
@@ -31,6 +32,7 @@ export async function adminCreateProduct(request: Request, user: SessionUser) {
     name: body.name,
     description: body.description,
     basePrice: body.basePrice ?? null,
+    costPrice: body.costPrice ?? null,
     images: body.images,
     variants: body.variants,
   });
@@ -46,6 +48,11 @@ export async function adminUpsertProductVariants(request: Request, productId: st
   const body = variantsUpsertSchema.parse(await parseJsonBody(request));
   const storeId = getActorStoreId(user);
   return upsertProductVariants(storeId, productId, body.variants);
+}
+
+export async function adminDeleteProduct(productId: string, user: SessionUser) {
+  const storeId = getActorStoreId(user);
+  return deleteProductById(storeId, productId);
 }
 
 export function parseProductIdParams(raw: Record<string, string>) {

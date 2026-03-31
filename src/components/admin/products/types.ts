@@ -12,6 +12,7 @@ export type AdminCatalogProduct = {
   name: string;
   description: string | null;
   basePrice?: number | null;
+  costPrice?: number | null;
   imageUrl?: string | null;
   images: string[];
   variants: AdminProductVariant[];

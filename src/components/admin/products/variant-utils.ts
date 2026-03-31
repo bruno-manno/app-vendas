@@ -1,5 +1,16 @@
 import type { VariantDraft } from "@/components/admin/products/types";
 
+export const DEFAULT_SIZE_OPTIONS = ["PP", "P", "M", "G", "GG", "XG"];
+export const DEFAULT_COLOR_OPTIONS = [
+  "Preto",
+  "Branco",
+  "Azul",
+  "Vermelho",
+  "Verde",
+  "Rosa",
+  "Amarelo",
+];
+
 export function emptyVariantRow(): VariantDraft {
   return {
     size: "",
@@ -28,4 +39,22 @@ export function parseVariantRows(rows: VariantDraft[]) {
         row.stockQuantity >= 0 &&
         row.resellerPrice >= 0,
     );
+}
+
+export function buildVariantRows(
+  sizes: string[],
+  colors: string[],
+  stockQuantity: string,
+  resellerPrice: string,
+): VariantDraft[] {
+  const uniqueSizes = [...new Set(sizes.map((s) => s.trim()).filter(Boolean))];
+  const uniqueColors = [...new Set(colors.map((c) => c.trim()).filter(Boolean))];
+  if (!uniqueSizes.length || !uniqueColors.length) return [];
+  const rows: VariantDraft[] = [];
+  for (const size of uniqueSizes) {
+    for (const color of uniqueColors) {
+      rows.push({ size, color, stockQuantity, resellerPrice });
+    }
+  }
+  return rows;
 }

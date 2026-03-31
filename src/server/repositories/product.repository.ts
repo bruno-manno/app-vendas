@@ -59,6 +59,7 @@ export async function createProductWithVariants(
     name: string;
     description?: string;
     basePrice?: number | null;
+    costPrice?: number | null;
     images: string[];
     variants: CreateVariantInput[];
   },
@@ -79,6 +80,10 @@ export async function createProductWithVariants(
         basePrice:
           input.basePrice != null && !Number.isNaN(input.basePrice)
             ? new Prisma.Decimal(input.basePrice)
+            : undefined,
+        costPrice:
+          input.costPrice != null && !Number.isNaN(input.costPrice)
+            ? new Prisma.Decimal(input.costPrice)
             : undefined,
         variants: {
           create: input.variants.map((v) => ({
@@ -108,6 +113,7 @@ export async function updateProductById(
     name?: string;
     description?: string | null;
     basePrice?: number | null;
+    costPrice?: number | null;
     isActive?: boolean;
     images?: string[];
   },
@@ -127,6 +133,14 @@ export async function updateProductById(
               basePrice:
                 input.basePrice != null && !Number.isNaN(input.basePrice)
                   ? new Prisma.Decimal(input.basePrice)
+                  : null,
+            }
+          : {}),
+        ...(input.costPrice !== undefined
+          ? {
+              costPrice:
+                input.costPrice != null && !Number.isNaN(input.costPrice)
+                  ? new Prisma.Decimal(input.costPrice)
                   : null,
             }
           : {}),
@@ -157,6 +171,12 @@ export async function updateProductById(
     throw new AppError("NOT_FOUND", "Produto não encontrado.");
   }
   return product;
+}
+
+export async function deleteProductById(storeId: string, productId: string) {
+  return db.product.deleteMany({
+    where: { id: productId, storeId },
+  });
 }
 
 export async function findProductIdInStore(storeId: string, productId: string) {

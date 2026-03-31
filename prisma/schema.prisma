@@ -54,6 +54,7 @@ model Product {
   slug        String
   description String?
   basePrice   Decimal?         @db.Decimal(10, 2)
+  costPrice   Decimal?         @db.Decimal(10, 2)
   isActive    Boolean          @default(true)
   storeId     String
   createdAt   DateTime         @default(now())

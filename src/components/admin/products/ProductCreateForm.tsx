@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { VariantDraft } from "@/components/admin/products/types";
-import { VariantDraftEditor } from "@/components/admin/products/VariantDraftEditor";
-import { emptyVariantRow, parseVariantRows } from "@/components/admin/products/variant-utils";
+import { buildVariantRows, DEFAULT_COLOR_OPTIONS, DEFAULT_SIZE_OPTIONS, parseVariantRows } from "@/components/admin/products/variant-utils";
 
 type Props = {
   onMessage: (message: { type: "ok" | "err"; text: string } | null) => void;
@@ -14,9 +12,16 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [basePrice, setBasePrice] = useState("");
+  const [costPrice, setCostPrice] = useState("");
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
-  const [variantRows, setVariantRows] = useState<VariantDraft[]>([emptyVariantRow()]);
+  const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
+  const [customSize, setCustomSize] = useState("");
+  const [selectedColors, setSelectedColors] = useState<string[]>([]);
+  const [selectedColorOption, setSelectedColorOption] = useState(DEFAULT_COLOR_OPTIONS[0]);
+  const [customColor, setCustomColor] = useState("");
+  const [variantStock, setVariantStock] = useState("");
+  const [variantPrice, setVariantPrice] = useState("");
   const [saving, setSaving] = useState(false);
 
   function revokePreviews(urls: string[]) {
@@ -47,6 +52,7 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
     setSaving(true);
 
     try {
+      const variantRows = buildVariantRows(selectedSizes, selectedColors, variantStock, variantPrice);
       const variants = parseVariantRows(variantRows);
       if (variants.length === 0) {
         onMessage({
@@ -80,6 +86,8 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
 
       const basePriceNum =
         basePrice.trim() === "" ? null : Number.parseFloat(basePrice.replace(",", "."));
+      const costPriceNum =
+        costPrice.trim() === "" ? null : Number.parseFloat(costPrice.replace(",", "."));
 
       const createRes = await fetch("/api/admin/products", {
         method: "POST",
@@ -88,6 +96,7 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
           name,
           description: description || undefined,
           basePrice: basePriceNum,
+          costPrice: costPriceNum,
           images: imageUrls,
           variants,
         }),
@@ -105,10 +114,14 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
       setName("");
       setDescription("");
       setBasePrice("");
+      setCostPrice("");
       setImageFiles([]);
       revokePreviews(imagePreviews);
       setImagePreviews([]);
-      setVariantRows([emptyVariantRow()]);
+      setSelectedSizes([]);
+      setSelectedColors([]);
+      setVariantStock("");
+      setVariantPrice("");
       onMessage({ type: "ok", text: "Produto criado com variantes." });
       await onCreated();
     } finally {
@@ -127,6 +140,18 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
           onChange={(event) => setName(event.target.value)}
           placeholder="Nome do produto"
           required
+        />
+      </div>
+      <div>
+        <label className="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          Preço de custo (opcional)
+        </label>
+        <input
+          className="w-full rounded border p-2"
+          value={costPrice}
+          onChange={(e) => setCostPrice(e.target.value)}
+          placeholder="Preço de custo"
+          inputMode="decimal"
         />
       </div>
       <div>
@@ -185,21 +210,128 @@ export function ProductCreateForm({ onMessage, onCreated }: Props) {
 
       <div>
         <p className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">Variantes</p>
-        <VariantDraftEditor
-          rows={variantRows}
-          onAddRow={() => setVariantRows((prev) => [...prev, emptyVariantRow()])}
-          onRemoveRow={(index) =>
-            setVariantRows((prev) => {
-              if (prev.length <= 1) return prev;
-              return prev.filter((_, i) => i !== index);
-            })
-          }
-          onUpdateRow={(index, patch) =>
-            setVariantRows((prev) =>
-              prev.map((r, i) => (i === index ? { ...r, ...patch } : r)),
-            )
-          }
-        />
+        <div className="space-y-3 rounded border p-3">
+          <div>
+            <p className="mb-1 text-xs font-medium text-zinc-600">Tamanhos</p>
+            <div className="flex flex-wrap gap-2">
+              {DEFAULT_SIZE_OPTIONS.map((size) => {
+                const checked = selectedSizes.includes(size);
+                return (
+                  <label key={size} className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setSelectedSizes((prev) =>
+                          e.target.checked ? [...prev, size] : prev.filter((s) => s !== size),
+                        )
+                      }
+                    />
+                    {size}
+                  </label>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                className="w-full rounded border p-2 text-sm"
+                value={customSize}
+                onChange={(e) => setCustomSize(e.target.value)}
+                placeholder="Adicionar tamanho"
+              />
+              <button
+                type="button"
+                className="rounded border px-3 text-sm"
+                onClick={() => {
+                  const s = customSize.trim();
+                  if (!s) return;
+                  setSelectedSizes((prev) => (prev.includes(s) ? prev : [...prev, s]));
+                  setCustomSize("");
+                }}
+              >
+                Adicionar opção
+              </button>
+            </div>
+          </div>
+          <div>
+            <p className="mb-1 text-xs font-medium text-zinc-600">Cores</p>
+            <div className="flex flex-wrap gap-2">
+              {selectedColors.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  className="rounded border px-2 py-1 text-xs"
+                  onClick={() => setSelectedColors((prev) => prev.filter((c) => c !== color))}
+                >
+                  {color} ×
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <select
+                className="w-full rounded border p-2 text-sm"
+                value={selectedColorOption}
+                onChange={(e) => setSelectedColorOption(e.target.value)}
+              >
+                {DEFAULT_COLOR_OPTIONS.map((color) => (
+                  <option key={color} value={color}>
+                    {color}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="rounded border px-3 text-sm"
+                onClick={() =>
+                  setSelectedColors((prev) =>
+                    prev.includes(selectedColorOption) ? prev : [...prev, selectedColorOption],
+                  )
+                }
+              >
+                Adicionar opção
+              </button>
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                className="w-full rounded border p-2 text-sm"
+                value={customColor}
+                onChange={(e) => setCustomColor(e.target.value)}
+                placeholder="Adicionar cor personalizada"
+              />
+              <button
+                type="button"
+                className="rounded border px-3 text-sm"
+                onClick={() => {
+                  const c = customColor.trim();
+                  if (!c) return;
+                  setSelectedColors((prev) => (prev.includes(c) ? prev : [...prev, c]));
+                  setCustomColor("");
+                }}
+              >
+                Adicionar opção
+              </button>
+            </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input
+              className="w-full rounded border p-2 text-sm"
+              type="number"
+              min={0}
+              placeholder="Estoque inicial"
+              value={variantStock}
+              onChange={(e) => setVariantStock(e.target.value)}
+            />
+            <input
+              className="w-full rounded border p-2 text-sm"
+              type="number"
+              min={0}
+              step="0.01"
+              placeholder="Preço revendedora"
+              value={variantPrice}
+              onChange={(e) => setVariantPrice(e.target.value)}
+            />
+          </div>
+        </div>
       </div>
 
       <button
