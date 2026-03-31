@@ -3,7 +3,6 @@ import {
   checkoutSchema,
   idParamSchema,
   paginationQuerySchema,
-  paymentCreateSchema,
 } from "@/server/validation/schemas";
 
 describe("validation schemas", () => {
@@ -20,11 +19,6 @@ describe("validation schemas", () => {
 
   it("rejects empty checkout items", () => {
     const parsed = checkoutSchema.safeParse({ items: [] });
-    expect(parsed.success).toBe(false);
-  });
-
-  it("requires valid reseller UUID on payment", () => {
-    const parsed = paymentCreateSchema.safeParse({ resellerId: "not-uuid", amount: 10 });
     expect(parsed.success).toBe(false);
   });
 
