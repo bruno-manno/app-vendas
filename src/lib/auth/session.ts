@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
+import type { AdminDefaultHome } from "@prisma/client";
 import { UserRole } from "@prisma/client";
 import { db } from "@/server/db/client";
 import { getJwtAudience, getJwtIssuer, getJwtSecret } from "@/lib/env";
@@ -20,6 +21,7 @@ export type SessionUser = {
   email: string;
   role: UserRole;
   storeId: string | null;
+  adminDefaultHome: AdminDefaultHome | null;
 };
 
 export function signAuthToken(payload: AuthPayload) {
@@ -65,7 +67,14 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     const payload = verifyAuthToken(token);
     return db.user.findUnique({
       where: { id: payload.userId },
-      select: { id: true, name: true, email: true, role: true, storeId: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        storeId: true,
+        adminDefaultHome: true,
+      },
     });
   } catch {
     return null;

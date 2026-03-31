@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import type { AdminDefaultHome } from "@prisma/client";
+import { adminHomePath } from "@/lib/adminPaths";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,7 +21,11 @@ export default function LoginPage() {
       body: JSON.stringify({ email, password }),
     });
 
-    const data = (await response.json()) as { error?: string; role?: string };
+    const data = (await response.json()) as {
+      error?: string;
+      role?: string;
+      adminDefaultHome?: AdminDefaultHome;
+    };
 
     if (!response.ok) {
       setError(
@@ -32,9 +38,12 @@ export default function LoginPage() {
       return;
     }
 
-    const user = data as { role: string };
-    if (user.role === "ADMIN") router.push("/admin/products");
-    else router.push("/reseller/catalog");
+    if (data.role === "ADMIN") {
+      const home = data.adminDefaultHome ?? "DASHBOARD";
+      router.push(adminHomePath(home));
+    } else {
+      router.push("/reseller/catalog");
+    }
   }
 
   return (

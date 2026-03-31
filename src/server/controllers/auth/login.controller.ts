@@ -46,6 +46,15 @@ export async function handleLoginPost(request: Request) {
     }
     const user = await db.user.findUnique({
       where: { email: body.email },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        storeId: true,
+        passwordHash: true,
+        adminDefaultHome: true,
+      },
     });
 
     if (!user) return fail("Credenciais inválidas", 401);
@@ -70,6 +79,11 @@ export async function handleLoginPost(request: Request) {
       name: user.name,
       email: user.email,
       role: user.role,
+      ...(user.role === "ADMIN"
+        ? {
+            adminDefaultHome: user.adminDefaultHome ?? "DASHBOARD",
+          }
+        : {}),
     });
   } catch (error) {
     if (error instanceof z.ZodError) return fail(zodFirstErrorMessage(error), 400);
