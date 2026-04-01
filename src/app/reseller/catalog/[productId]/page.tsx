@@ -84,9 +84,9 @@ export default function ResellerCatalogProductPage() {
   return (
     <div className="mx-auto max-w-3xl p-4">
       <Link href="/reseller/catalog" className="text-sm">← Catálogo</Link>
-      <div className="mt-3 grid gap-5 md:grid-cols-2">
-        <div>
-          <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="mt-3 grid gap-4 md:grid-cols-2 md:items-start">
+        <div className="mx-auto w-full max-w-[260px] md:mx-0 md:max-w-[280px]">
+          <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900">
             {mainImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={mainImage} alt={product.name} className="h-full w-full object-cover" />
@@ -95,13 +95,13 @@ export default function ResellerCatalogProductPage() {
             )}
           </div>
           {images.length > 1 ? (
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap justify-center gap-1.5 md:justify-start">
               {images.map((url) => (
                 <button
                   key={url}
                   type="button"
                   onClick={() => setMainImage(url)}
-                  className={`h-14 w-14 overflow-hidden rounded-lg border-2 ${mainImage === url ? "border-zinc-900 dark:border-zinc-100" : "border-transparent"}`}
+                  className={`h-11 w-11 overflow-hidden rounded-md border-2 ${mainImage === url ? "border-zinc-900 dark:border-zinc-100" : "border-transparent"}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={url} alt="" className="h-full w-full object-cover" />
@@ -116,6 +116,7 @@ export default function ResellerCatalogProductPage() {
           {product.description ? <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{product.description}</p> : null}
           <div className="mt-6">
             <ProductVariantPdp
+              key={product.id}
               productId={product.id}
               productName={product.name}
               variants={product.variants}

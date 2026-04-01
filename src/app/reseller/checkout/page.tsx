@@ -4,6 +4,7 @@ import { startTransition, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ResellerCartItem } from "@/lib/types";
+import { hydrateResellerCartFromServer } from "@/lib/resellerCartHydrate";
 import { loadResellerCart } from "@/lib/resellerCartStorage";
 
 function lineSubtotal(line: ResellerCartItem) {
@@ -19,8 +20,10 @@ export default function ResellerCheckoutPage() {
 
   useEffect(() => {
     startTransition(() => {
-      setItems(loadResellerCart());
+      const raw = loadResellerCart();
+      setItems(raw);
       setReady(true);
+      void hydrateResellerCartFromServer(raw).then((r) => setItems(r.items));
     });
   }, []);
 
@@ -109,7 +112,6 @@ export default function ResellerCheckoutPage() {
       </button>
 
       <h1 className="mt-4 text-xl font-semibold text-zinc-900 dark:text-zinc-50">Confirmar pedido</h1>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Revise os itens e pague com cartão via Stripe.</p>
 
       {error && (
         <p className="mt-4 text-sm text-red-700 dark:text-red-400" role="alert">
@@ -119,9 +121,12 @@ export default function ResellerCheckoutPage() {
 
       <ul className="mt-6 space-y-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
         {items.map((line) => (
-          <li key={line.variantId} className="flex flex-col gap-1 text-sm sm:flex-row sm:justify-between">
+          <li
+            key={`${line.productId}:${line.variantId}`}
+            className="flex flex-col gap-1 text-sm sm:flex-row sm:justify-between"
+          >
             <span className="font-medium text-zinc-900 dark:text-zinc-50">
-              {line.productName} — {line.color} / {line.size} × {line.quantity}
+              {line.productName} — {line.color} · {line.size} × {line.quantity}
             </span>
             <span className="text-zinc-700 dark:text-zinc-300">R$ {lineSubtotal(line).toFixed(2)}</span>
           </li>

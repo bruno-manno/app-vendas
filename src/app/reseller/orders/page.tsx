@@ -96,7 +96,6 @@ function ResellerOrdersContent() {
     <div className="mx-auto w-full max-w-3xl p-4">
       <div className="mb-4">
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Meus pedidos</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Acompanhe o status das suas compras.</p>
       </div>
 
       {successMsg && (
@@ -133,9 +132,9 @@ function ResellerOrdersContent() {
                 </span>
                 <OrderStatusBadge status={order.status} />
               </div>
-              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Data: {formatDate(order.createdAt)}</p>
-              <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                Valor total: R$ {Number(order.totalAmount).toFixed(2)}
+              <p className="mt-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                R$ {Number(order.totalAmount).toFixed(2)}
+                <span className="font-normal text-zinc-600 dark:text-zinc-400"> · {formatDate(order.createdAt)}</span>
               </p>
             </Link>
           ))}

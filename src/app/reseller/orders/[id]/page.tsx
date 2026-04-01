@@ -110,8 +110,6 @@ export default function ResellerOrderDetailPage() {
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Pedido #{order.id.slice(0, 8)}</h1>
         <OrderStatusBadge status={order.status} />
       </div>
-      <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Data: {formatDate(order.createdAt)}</p>
-      <p className="mt-1 text-sm font-semibold">Total: R$ {Number(order.totalAmount).toFixed(2)}</p>
       {order.cancelReason ? (
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Motivo do cancelamento: {order.cancelReason}</p>
       ) : null}
@@ -153,6 +151,9 @@ export default function ResellerOrderDetailPage() {
 
       <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
         <table className="w-full min-w-[480px] text-left text-sm">
+          <caption className="sr-only">
+            Pedido de {formatDate(order.createdAt)}, total R$ {Number(order.totalAmount).toFixed(2)}
+          </caption>
           <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase dark:border-zinc-800 dark:bg-zinc-900">
             <tr>
               <th className="px-3 py-2">Produto</th>
@@ -175,19 +176,30 @@ export default function ResellerOrderDetailPage() {
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr className="border-t border-zinc-200 bg-zinc-50 font-semibold dark:border-zinc-800 dark:bg-zinc-900">
+              <td colSpan={4} className="px-3 py-2 text-right">
+                Total
+              </td>
+              <td className="px-3 py-2">R$ {Number(order.totalAmount).toFixed(2)}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
       {showCancelModal ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
           <div className="w-full max-w-md rounded-xl bg-white p-4 dark:bg-zinc-950">
-            <h2 className="text-lg font-semibold">Cancelar pedido</h2>
-            <p className="mt-1 text-sm text-zinc-600">Selecione o motivo do cancelamento.</p>
-            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <h2 className="sr-only">Cancelar pedido</h2>
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
               Atenção: essa ação cancela o pedido e não pode ser desfeita.
             </p>
+            <label htmlFor="reseller-cancel-reason" className="mt-3 block text-sm font-medium text-zinc-800 dark:text-zinc-200">
+              Motivo do cancelamento
+            </label>
             <select
-              className="mt-3 w-full rounded-lg border p-2.5"
+              id="reseller-cancel-reason"
+              className="mt-1 w-full rounded-lg border p-2.5"
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
             >
