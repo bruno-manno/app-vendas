@@ -1,14 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { logoutViaApiAndRedirect } from "@/lib/auth/logoutClient";
 
 export default function ResellerLogoutPage() {
   useEffect(() => {
-    const run = async () => {
-      await fetch("/api/auth/logout", { method: "POST" });
-      window.location.href = "/login";
-    };
-    void run();
+    void logoutViaApiAndRedirect();
   }, []);
   return <p className="p-4 text-sm text-zinc-600">Saindo...</p>;
 }

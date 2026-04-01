@@ -56,11 +56,6 @@ export default function ResellerProfilePage() {
     };
   }, []);
 
-  async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/login";
-  }
-
   async function uploadProfileImage(file: File) {
     const formData = new FormData();
     formData.append("file", file);
@@ -105,10 +100,7 @@ export default function ResellerProfilePage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl p-4">
-      <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Perfil</h1>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Gerencie seus dados de acesso.
-      </p>
+      <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Configurações</h1>
 
       <section className="mt-5 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
         {error ? (
@@ -156,13 +148,6 @@ export default function ResellerProfilePage() {
               className="mt-2 w-full rounded-lg bg-zinc-900 px-4 py-3 font-semibold text-white disabled:opacity-60 sm:w-auto"
             >
               {saving ? "Salvando..." : "Salvar alterações"}
-            </button>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="mt-2 w-full rounded-lg border border-red-300 bg-red-50 px-4 py-3 font-medium text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300 sm:w-auto"
-            >
-              Sair
             </button>
           </div>
         )}

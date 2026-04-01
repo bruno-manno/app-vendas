@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { AdminDefaultHome } from "@prisma/client";
 
 const options: { value: AdminDefaultHome; label: string }[] = [
-  { value: "DASHBOARD", label: "Dashboard" },
+  { value: "DASHBOARD", label: "Painel" },
   { value: "ORDERS", label: "Pedidos" },
   { value: "PRODUCTS", label: "Produtos" },
   { value: "RESELLERS", label: "Revendedores" },
@@ -47,11 +47,6 @@ export default function AdminSettingsPage() {
     setMessage({ type: "ok", text: "Configurações salvas." });
   }
 
-  async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/login";
-  }
-
   if (loading) {
     return <p className="text-sm text-zinc-600">Carregando…</p>;
   }
@@ -59,9 +54,6 @@ export default function AdminSettingsPage() {
   return (
     <div className="mx-auto w-full max-w-lg p-4">
       <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Configurações</h1>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Defina a tela inicial ao entrar como administradora.
-      </p>
 
       {message && (
         <p
@@ -73,8 +65,8 @@ export default function AdminSettingsPage() {
       )}
 
       <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-50">Tela inicial padrão</h2>
-        <div className="mt-4 space-y-2">
+        <h2 className="sr-only">Tela inicial padrão</h2>
+        <div className="space-y-2">
           {options.map((opt) => (
             <label key={opt.value} className="flex cursor-pointer items-center gap-2 text-sm">
               <input
@@ -96,16 +88,6 @@ export default function AdminSettingsPage() {
           {saving ? "Salvando…" : "Salvar"}
         </button>
       </section>
-
-      <div className="mt-6">
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="w-full rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300 sm:w-auto"
-        >
-          Sair
-        </button>
-      </div>
     </div>
   );
 }
