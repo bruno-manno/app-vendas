@@ -1,5 +1,6 @@
 "use client";
 
+import { App } from "@capacitor/app";
 import { useEffect } from "react";
 import { isCapacitorApp } from "@/lib/mobile/client";
 
@@ -24,6 +25,23 @@ function postClientLog(payload: Record<string, unknown>) {
 export function MobileRuntimeBootstrap() {
   useEffect(() => {
     if (!isCapacitorApp()) return;
+
+    let backListener: { remove: () => Promise<void> } | undefined;
+    let backListenerCancelled = false;
+    void (async () => {
+      const handle = await App.addListener("backButton", ({ canGoBack }) => {
+        if (canGoBack) {
+          window.history.back();
+          return;
+        }
+        void App.exitApp();
+      });
+      if (backListenerCancelled) {
+        await handle.remove();
+        return;
+      }
+      backListener = handle;
+    })();
 
     const onError = (event: ErrorEvent) => {
       console.error("[mobile-webview-error]", event.error ?? event.message);
@@ -62,8 +80,10 @@ export function MobileRuntimeBootstrap() {
     });
 
     return () => {
+      backListenerCancelled = true;
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onUnhandledRejection);
+      void backListener?.remove();
     };
   }, []);
 
