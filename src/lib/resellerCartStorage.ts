@@ -2,6 +2,14 @@ import type { ResellerCartItem } from "@/lib/types";
 
 const STORAGE_KEY = "appvendas_reseller_cart_v1";
 
+/** Disparado após qualquer mutação do carrinho (mesma aba). */
+export const RESELLER_CART_CHANGED_EVENT = "appvendas-reseller-cart-changed";
+
+function notifyResellerCartChanged(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(RESELLER_CART_CHANGED_EVENT));
+}
+
 function safeParse(raw: string | null): ResellerCartItem[] {
   if (!raw) return [];
   try {
@@ -16,9 +24,11 @@ function safeParse(raw: string | null): ResellerCartItem[] {
 function isCartLine(row: unknown): row is ResellerCartItem {
   if (!row || typeof row !== "object") return false;
   const r = row as Record<string, unknown>;
+  const productId = typeof r.productId === "string" ? r.productId.trim() : "";
+  const variantId = typeof r.variantId === "string" ? r.variantId.trim() : "";
   return (
-    typeof r.productId === "string" &&
-    typeof r.variantId === "string" &&
+    productId.length > 0 &&
+    variantId.length > 0 &&
     typeof r.productName === "string" &&
     typeof r.size === "string" &&
     typeof r.color === "string" &&
@@ -30,12 +40,17 @@ function isCartLine(row: unknown): row is ResellerCartItem {
 
 export function loadResellerCart(): ResellerCartItem[] {
   if (typeof window === "undefined") return [];
-  return safeParse(localStorage.getItem(STORAGE_KEY));
+  return safeParse(localStorage.getItem(STORAGE_KEY)).map((line) => ({
+    ...line,
+    productId: line.productId.trim(),
+    variantId: line.variantId.trim(),
+  }));
 }
 
 export function saveResellerCart(items: ResellerCartItem[]): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  notifyResellerCartChanged();
 }
 
 /** Merge by variantId: aumenta quantidade se já existir. */
@@ -74,4 +89,5 @@ export function removeResellerCartLine(variantId: string): ResellerCartItem[] {
 export function clearResellerCart(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(STORAGE_KEY);
+  notifyResellerCartChanged();
 }

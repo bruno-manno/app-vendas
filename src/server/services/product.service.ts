@@ -5,6 +5,7 @@ import {
   findAdminCatalogProducts,
   findCatalogProductById,
   findCatalogProducts,
+  findPublicCatalogProductsFullByStoreId,
   updateProductById as updateProductByIdRepo,
   upsertProductVariants as upsertProductVariantsRepo,
   type CreateVariantInput,
@@ -124,6 +125,25 @@ export async function getCatalogProducts(
       variants: p.variants,
     }),
   );
+}
+
+/** Lista pública do catálogo (sem custo interno). */
+export async function getPublicCatalogProductsForStore(
+  storeId: string,
+): Promise<Omit<CatalogProductClient, "costPrice">[]> {
+  const rows = await findPublicCatalogProductsFullByStoreId(storeId);
+  return rows.map((p) => {
+    const c = mapProductRow({
+      ...p,
+      basePrice: p.basePrice,
+      costPrice: p.costPrice,
+      images: p.images,
+      variants: p.variants,
+    });
+    const { costPrice, ...rest } = c;
+    void costPrice;
+    return rest;
+  });
 }
 
 export async function getCatalogProductById(

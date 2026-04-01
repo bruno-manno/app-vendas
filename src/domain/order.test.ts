@@ -22,8 +22,8 @@ describe("aggregateCheckoutLines", () => {
 
 describe("order lifecycle helpers", () => {
   it("lists cancellable statuses", () => {
-    expect(CANCELLABLE_ORDER_STATUSES).toContain(OrderStatus.PENDING);
     expect(CANCELLABLE_ORDER_STATUSES).toContain(OrderStatus.PAID);
+    expect(CANCELLABLE_ORDER_STATUSES).not.toContain(OrderStatus.PENDING);
   });
 
   it("rejects updates on cancelled orders", () => {
