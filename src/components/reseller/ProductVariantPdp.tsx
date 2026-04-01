@@ -1,12 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  normalizeQtyKeyInput,
+  parseCommittedQty,
+  qtyFieldIsSubmittable,
+  qtyInputExceedsMax,
+} from "@/lib/qtyInput";
 import type { ProductVariant } from "@/lib/types";
 
 type Props = {
   productId: string;
   productName: string;
   variants: ProductVariant[];
+  /** Rótulo do botão principal (ex.: catálogo público usa "Comprar"). */
+  submitLabel?: string;
   onAddToCart: (item: {
     productId: string;
     variantId: string;
@@ -18,10 +26,16 @@ type Props = {
   }) => void;
 };
 
-export function ProductVariantPdp({ productId, productName, variants, onAddToCart }: Props) {
+export function ProductVariantPdp({
+  productId,
+  productName,
+  variants,
+  submitLabel = "Adicionar ao carrinho",
+  onAddToCart,
+}: Props) {
   const [color, setColor] = useState("");
   const [size, setSize] = useState("");
-  const [quantity, setQuantity] = useState(1);
+  const [qtyInput, setQtyInput] = useState("1");
 
   const colors = useMemo(
     () => [...new Set(variants.map((v) => v.color))].sort((a, b) => a.localeCompare(b, "pt-BR")),
@@ -44,14 +58,29 @@ export function ProductVariantPdp({ productId, productName, variants, onAddToCar
 
   const maxQty = variant?.stockQuantity ?? 0;
   const outOfStock = variants.length > 0 && variants.every((v) => v.stockQuantity <= 0);
+  const qtyOverStock = Boolean(variant && maxQty > 0 && qtyInputExceedsMax(qtyInput, maxQty));
+
+  // Ajusta quantidade ao mudar variante/estoque; mantém "" enquanto o usuário apaga para redigitar.
+  /* eslint-disable react-hooks/set-state-in-effect -- sincronização de qty com variante/estoque */
+  useEffect(() => {
+    if (!variant || maxQty <= 0) {
+      setQtyInput("1");
+      return;
+    }
+    setQtyInput((prev) => {
+      if (prev === "") return prev;
+      return String(parseCommittedQty(prev, maxQty));
+    });
+  }, [variant, maxQty]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="min-w-0">
           <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Cor</label>
           <select
-            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            className="mt-1 w-full min-w-0 rounded-lg border border-zinc-300 bg-white p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             value={color}
             onChange={(e) => {
               const nextColor = e.target.value;
@@ -60,7 +89,7 @@ export function ProductVariantPdp({ productId, productName, variants, onAddToCar
                 ? [...new Set(variants.filter((v) => v.color === nextColor).map((v) => v.size))]
                 : [];
               setSize((prev) => (prev && validSizes.includes(prev) ? prev : ""));
-              setQuantity(1);
+              setQtyInput("1");
             }}
             disabled={outOfStock}
           >
@@ -76,14 +105,14 @@ export function ProductVariantPdp({ productId, productName, variants, onAddToCar
             })}
           </select>
         </div>
-        <div>
+        <div className="min-w-0">
           <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Tamanho</label>
           <select
-            className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            className="mt-1 w-full min-w-0 rounded-lg border border-zinc-300 bg-white p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
             value={size}
             onChange={(e) => {
               setSize(e.target.value);
-              setQuantity(1);
+              setQtyInput("1");
             }}
             disabled={outOfStock || !color}
           >
@@ -120,17 +149,29 @@ export function ProductVariantPdp({ productId, productName, variants, onAddToCar
       )}
 
       <div>
-        <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Quantidade</label>
+        <label
+          className={`block text-xs font-medium ${qtyOverStock ? "text-red-600 dark:text-red-400" : "text-zinc-700 dark:text-zinc-300"}`}
+        >
+          Quantidade
+        </label>
         <input
-          className="mt-1 w-full max-w-[120px] rounded-lg border border-zinc-300 bg-white p-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          className={`mt-1 w-full max-w-[120px] rounded-lg border bg-white p-2.5 text-sm dark:bg-zinc-900 ${
+            qtyOverStock
+              ? "border-red-500 text-red-600 dark:border-red-500 dark:text-red-400"
+              : "border-zinc-300 text-zinc-900 dark:border-zinc-700 dark:text-zinc-100"
+          }`}
           type="number"
           min={1}
           max={maxQty > 0 ? maxQty : 1}
-          value={quantity}
+          inputMode="numeric"
+          value={qtyInput}
           onChange={(e) => {
-            const n = Number(e.target.value);
-            if (Number.isNaN(n)) return;
-            setQuantity(n);
+            const next = normalizeQtyKeyInput(e.target.value);
+            if (next !== null) setQtyInput(next);
+          }}
+          onBlur={() => {
+            if (!variant || maxQty <= 0) return;
+            setQtyInput((prev) => String(parseCommittedQty(prev === "" ? "1" : prev, maxQty)));
           }}
           disabled={!variant || maxQty <= 0}
         />
@@ -139,9 +180,12 @@ export function ProductVariantPdp({ productId, productName, variants, onAddToCar
       <button
         type="button"
         className="w-full rounded-lg bg-zinc-900 p-3 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
-        disabled={!variant || maxQty <= 0 || quantity < 1 || quantity > maxQty}
+        disabled={
+          !variant || maxQty <= 0 || !qtyFieldIsSubmittable(qtyInput, maxQty)
+        }
         onClick={() => {
           if (!variant || variant.stockQuantity <= 0) return;
+          const quantity = parseCommittedQty(qtyInput, variant.stockQuantity);
           onAddToCart({
             productId,
             productName,
@@ -151,10 +195,10 @@ export function ProductVariantPdp({ productId, productName, variants, onAddToCar
             unitPrice: Number(variant.resellerPrice),
             quantity,
           });
-          setQuantity(1);
+          setQtyInput("1");
         }}
       >
-        {maxQty <= 0 ? "Sem estoque" : "Adicionar ao carrinho"}
+        {maxQty <= 0 ? "Sem estoque" : submitLabel}
       </button>
     </div>
   );
