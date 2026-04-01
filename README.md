@@ -159,15 +159,16 @@ API routes validate input (Zod), call services, and return JSON. Heavy logic liv
 
 | Route | Description |
 |-------|-------------|
-| `/` | Landing with links to login, reseller catalog, admin dashboard |
+| `/` | Redireciona para `/login` |
 | `/login` | Login |
 | `/admin/dashboard` | Admin overview |
 | `/admin/products`, `/admin/orders`, `/admin/payments`, `/admin/settings` | Admin CRUD / ops |
-| `/reseller/catalog`, `/reseller/product/[id]`, `/reseller/cart`, `/reseller/checkout` | Catálogo revendedora |
+| `/reseller/catalog`, `/reseller/catalog/[productId]`, `/reseller/cart`, `/reseller/checkout` | Catálogo revendedora (`/reseller/product/:id` redireciona para o catálogo) |
 | `/reseller/orders`, `/reseller/orders/[id]` | Pedidos da revendedora |
 | `/reseller/profile` | Perfil |
-| `/catalog/[storeSlug]` | Public store catalog (no login) |
-| `/p/[storeSlug]/[productSlug]` | Public product page (no login) |
+| `/catalog/r/[resellerSlug]` | Catálogo público por revendedora (slug) |
+| `/catalog/[storeSlug]` | Catálogo público por loja (slug legado) |
+| `/p/[storeSlug]/[productSlug]` | Produto público por loja (slug legado) |
 
 ## Local setup
 
@@ -209,12 +210,11 @@ Seeded demo users are created only with `ALLOW_DEMO_SEED=1`. Passwords are gener
 4. Login with seeded admin, create at least one product and variant.
 5. Login with seeded reseller, place an order, then check:
    - `/reseller/orders`
-   - `/reseller/balance`
-   - `/reseller/payments`
+   - `/reseller` (painel)
 6. Return to admin and verify:
    - `/admin/orders`
    - `/admin/dashboard`
-   - `/admin/balances`
+   - `/admin/resellers` ou `/admin/payments`
 7. API smoke checks (authenticated cookie required):
    - `GET /api/products`
    - `GET /api/admin/orders`

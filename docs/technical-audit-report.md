@@ -19,7 +19,7 @@
 ## 3) Main modules and responsibilities
 
 - Auth/session: `src/lib/auth/*`
-- API wrappers and response mapping: `src/lib/api.ts`, `src/lib/api/withRole.ts`
+- API wrappers and response mapping: `src/lib/api.ts`, `src/server/http/withRole.ts`
 - Services: orders, products, variants, balances, dashboard, users in `src/server/services/*`
 
 ## 4) Data models
@@ -27,9 +27,24 @@
 - Core entities: `Store`, `User`, `Product`, `ProductVariant`, `Order`, `OrderItem`, `Payment`.
 - Strong tenant boundary by `storeId`.
 
-## 5) API endpoints/services
+## 5) API endpoints / rotas públicas
 
-- Auth (`/api/auth/*`), admin (`/api/admin/*`), reseller (`/api/reseller/*`), catalog (`/api/products`), public pages (`/catalog/*`, `/p/*`).
+**API (autenticada ou pública):**
+
+- Auth: `/api/auth/*` (login, logout, me).
+- Admin: `/api/admin/*` (produtos, pedidos, revendedores, pagamentos, dashboard, upload, settings).
+- Revendedora: `/api/reseller/*` (catálogo, carrinho/checkout, pedidos, perfil, upload).
+- Catálogo logado: `GET /api/products` (revendedora autenticada).
+- Público (sem login): `/api/public/catalog-index`, `/api/public/reseller-product`, `/api/public/checkout-session`.
+
+**Páginas (App Router):**
+
+- Raiz `/` redireciona para `/login`.
+- Áreas autenticadas: `/admin/*`, `/reseller/*` (painel, `/reseller/catalog`, `/reseller/catalog/[productId]`, carrinho, checkout, pedidos, perfil, logout).
+- Redirect legado: `/reseller/product/:id` → `/reseller/catalog/:id` (ver `next.config.ts`).
+- Catálogo público por revendedora (slug): `/catalog/r/[resellerSlug]`, produto e carrinho sob o mesmo prefixo.
+- Superfícies legadas por loja (slug): `/catalog/[storeSlug]`, `/p/[storeSlug]/[productSlug]` (ainda referenciadas em alguns fluxos).
+- Listagem de catálogos públicos: `/catalogos`.
 
 ## 6) External dependencies
 
@@ -59,7 +74,7 @@
 - JWT verification not constrained by issuer/audience/algorithm.
 - No global request-size guard for JSON endpoints.
 - Dashboard balance calculation had N+1 behavior.
-- Missing automated tests.
+- Automated tests exist (Vitest) but coverage is still thin on services and UI.
 
 ### Low
 
@@ -73,7 +88,7 @@
 3. Add request protections (size limits, origin checks, rate limiting).
 4. Enforce stronger input validation (IDs, pagination, URL/path formats).
 5. Add pagination and optimize dashboard aggregation path.
-6. Introduce Vitest coverage for validation/security-critical logic.
+6. Expand Vitest coverage for services, validation, and security-critical paths.
 7. Extend CI and README for production readiness.
 
 ## Suggested final structure
