@@ -35,9 +35,6 @@ export default function AdminPaymentsPage() {
   return (
     <div className="mx-auto w-full max-w-5xl p-4">
       <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Pagamentos (Stripe)</h1>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Pagamentos confirmados via checkout. Filtre por período ou revendedora.
-      </p>
 
       <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-950">
         <div>

@@ -23,9 +23,6 @@ export default function AdminProductsPage() {
     <div className="mx-auto w-full max-w-4xl p-4">
       <div className="mb-4">
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Produtos</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Cadastro e gestão de variantes.
-        </p>
       </div>
 
       {message && (
@@ -69,7 +66,7 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="space-y-3">
-        <h2 className="text-base font-medium">Produtos cadastrados</h2>
+        <h2 className="sr-only">Produtos cadastrados</h2>
         {products.map((product) => (
           <AdminProductCard
             key={`${product.id}-${product.name}-${product.images.join("|")}-${String(product.basePrice ?? "")}-${product.description ?? ""}-${product.variants.map((v) => `${v.id}:${v.stockQuantity}`).join("|")}`}

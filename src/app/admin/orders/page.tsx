@@ -102,7 +102,6 @@ export default function AdminOrdersPage() {
     <div className="mx-auto w-full max-w-4xl p-4">
       <div className="mb-4">
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Pedidos</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Pedidos pagos aparecem primeiro para agilizar expedição.</p>
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-950">

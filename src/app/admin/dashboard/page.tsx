@@ -177,10 +177,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Dashboard</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-          Indicadores da loja. O ranking de revendedoras é sempre do mês atual.
-        </p>
+        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Painel</h1>
       </div>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
@@ -278,11 +275,11 @@ export default function AdminDashboardPage() {
 
       <section className="grid grid-cols-2 gap-3">
         <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">Top produtos</h2>
+          <h2 className="sr-only">Top produtos</h2>
           {data.topProducts.length === 0 ? (
-            <p className="mt-2 text-sm text-zinc-600">Sem vendas no período.</p>
+            <p className="text-sm text-zinc-600">Sem vendas no período.</p>
           ) : (
-            <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm text-zinc-800 dark:text-zinc-200">
+            <ol className="mt-1 list-decimal space-y-2 pl-4 text-sm text-zinc-800 dark:text-zinc-200">
               {(showAllTopProducts ? data.topProducts : data.topProducts.slice(0, 5)).map((p) => (
                 <li key={p.productId} className="pl-1">
                   <p className="text-base font-semibold leading-tight text-zinc-900 dark:text-zinc-100">
@@ -307,11 +304,11 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">Top vendedoras</h2>
+          <h2 className="sr-only">Top vendedoras</h2>
           {data.resellerRankingMonth.length === 0 ? (
-            <p className="mt-2 text-sm text-zinc-600">Sem vendas no mês.</p>
+            <p className="text-sm text-zinc-600">Sem vendas no mês.</p>
           ) : (
-            <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm text-zinc-800 dark:text-zinc-200">
+            <ol className="mt-1 list-decimal space-y-2 pl-4 text-sm text-zinc-800 dark:text-zinc-200">
               {(showAllTopResellers
                 ? data.resellerRankingMonth
                 : data.resellerRankingMonth.slice(0, 5)
@@ -340,11 +337,11 @@ export default function AdminDashboardPage() {
       </section>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Pedidos recentes</h2>
+        <h2 className="sr-only">Pedidos recentes</h2>
         {data.recentOrders.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-600">Nenhum pedido ainda.</p>
+          <p className="text-sm text-zinc-600">Nenhum pedido ainda.</p>
         ) : (
-          <ul className="mt-4 space-y-4">
+          <ul className="mt-1 space-y-4">
             {data.recentOrders.map((order) => (
               <li
                 key={order.id}

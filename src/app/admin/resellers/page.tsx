@@ -45,9 +45,6 @@ export default function AdminResellersPage() {
   return (
     <div className="mx-auto w-full max-w-3xl p-4">
       <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Revendedoras</h1>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Lista com vendas, comissão total e link do catálogo de cada vendedora.
-      </p>
       <ul className="mt-6 space-y-2">
         {resellers.map((r) => (
           <li
