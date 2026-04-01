@@ -1,6 +1,7 @@
 import type { SessionUser } from "@/lib/auth";
 import { getActorStoreId } from "@/server/auth/permissions";
 import { parsePagination } from "@/server/http/pagination";
+import { findResellerCatalogDistinctFilterOptions } from "@/server/repositories/product.repository";
 import { getCatalogProducts } from "@/server/services/product.service";
 import { catalogQuerySchema } from "@/server/validation/schemas";
 
@@ -17,4 +18,9 @@ export async function listAuthenticatedCatalog(request: Request, user: SessionUs
     skip: pagination.skip,
     take: pagination.limit,
   });
+}
+
+export async function getResellerCatalogFilterOptions(user: SessionUser) {
+  const storeId = getActorStoreId(user);
+  return findResellerCatalogDistinctFilterOptions(storeId);
 }

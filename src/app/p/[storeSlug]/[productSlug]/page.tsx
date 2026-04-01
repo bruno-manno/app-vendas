@@ -208,7 +208,6 @@ export default async function PublicProductPage({ params, searchParams }: Props)
         <div className="space-y-4 p-4 sm:p-6">
           <header>
             <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">{product.name}</h1>
-            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Loja: {store.name}</p>
           </header>
 
           {product.description ? (
@@ -216,7 +215,7 @@ export default async function PublicProductPage({ params, searchParams }: Props)
           ) : null}
 
           <div className="rounded-xl bg-zinc-100 p-4 dark:bg-zinc-900">
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">Preço público</p>
+            <p className="sr-only">Preço público</p>
             <p className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
               R$ {Number.isFinite(unitPrice) ? unitPrice.toFixed(2) : "0,00"}
             </p>

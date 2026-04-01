@@ -14,7 +14,17 @@ const bodySchema = z.object({
       }),
     )
     .min(1, { message: "O carrinho está vazio." }),
+  successPath: z.string().trim().min(1).max(512).optional(),
+  cancelPath: z.string().trim().min(1).max(512).optional(),
 });
+
+function isAllowedSharedCatalogRedirect(path: string, slug: string): boolean {
+  const base = `/catalog/r/${slug}`;
+  if (path === base) return true;
+  if (path.startsWith(`${base}?`)) return true;
+  if (path.startsWith(`${base}/`)) return true;
+  return false;
+}
 
 export async function POST(request: Request) {
   try {
@@ -24,6 +34,17 @@ export async function POST(request: Request) {
       return Response.json({ message: "Revendedora não encontrada." }, { status: 404 });
     }
     const idempotencyKey = crypto.randomUUID();
+    const defaultSuccess = `/catalog/r/${body.resellerSlug}?checkout=success`;
+    const defaultCancel = `/catalog/r/${body.resellerSlug}?checkout=cancelled`;
+    const successPath =
+      body.successPath && isAllowedSharedCatalogRedirect(body.successPath, body.resellerSlug)
+        ? body.successPath
+        : defaultSuccess;
+    const cancelPath =
+      body.cancelPath && isAllowedSharedCatalogRedirect(body.cancelPath, body.resellerSlug)
+        ? body.cancelPath
+        : defaultCancel;
+
     const session = await createStripeCheckoutSessionForReseller(
       reseller.storeId,
       reseller.id,
@@ -32,8 +53,8 @@ export async function POST(request: Request) {
       {
         referralSlug: body.resellerSlug,
         orderSource: "shared_catalog",
-        successPath: `/catalog/r/${body.resellerSlug}?checkout=success`,
-        cancelPath: `/catalog/r/${body.resellerSlug}?checkout=cancelled`,
+        successPath,
+        cancelPath,
       },
     );
     return ok(session, 201);

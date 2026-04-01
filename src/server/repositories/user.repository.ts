@@ -142,6 +142,24 @@ export async function findResellerPublicBySlug(resellerSlug: string) {
   });
 }
 
+/** Revendedoras com slug público (catálogo compartilhável). */
+export async function listPublicCatalogResellers(): Promise<
+  Array<{ name: string; resellerSlug: string }>
+> {
+  const rows = await db.user.findMany({
+    where: {
+      role: UserRole.RESELLER,
+      resellerSlug: { not: null },
+    },
+    select: { name: true, resellerSlug: true },
+    orderBy: { name: "asc" },
+  });
+  return rows.filter(
+    (r): r is { name: string; resellerSlug: string } =>
+      typeof r.resellerSlug === "string" && r.resellerSlug.trim().length >= 2,
+  );
+}
+
 export async function updateResellerProfile(
   userId: string,
   data: {

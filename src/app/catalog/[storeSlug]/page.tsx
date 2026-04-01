@@ -42,7 +42,6 @@ export default async function PublicCatalogPage({ params }: Props) {
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <header className="mb-6 sm:mb-8">
         <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-50 sm:text-4xl">{store.name}</h1>
-        <p className="mt-2 text-base text-zinc-600 dark:text-zinc-400">Catálogo público de produtos</p>
       </header>
 
       {orderedProducts.length === 0 ? (

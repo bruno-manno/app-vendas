@@ -274,6 +274,33 @@ export async function findCatalogProducts(
   });
 }
 
+/** Tamanhos e cores distintos cadastrados pelo admin (produtos ativos da loja). */
+export async function findResellerCatalogDistinctFilterOptions(storeId: string): Promise<{
+  sizes: string[];
+  colors: string[];
+}> {
+  const variantWhere: Prisma.ProductVariantWhereInput = {
+    product: { storeId, isActive: true },
+  };
+
+  const [sizeRows, colorRows] = await Promise.all([
+    db.productVariant.findMany({
+      where: variantWhere,
+      select: { size: true },
+      distinct: ["size"],
+    }),
+    db.productVariant.findMany({
+      where: variantWhere,
+      select: { color: true },
+      distinct: ["color"],
+    }),
+  ]);
+
+  const sizes = [...new Set(sizeRows.map((r) => r.size))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const colors = [...new Set(colorRows.map((r) => r.color))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return { sizes, colors };
+}
+
 export async function findCatalogProductById(storeId: string, productId: string) {
   return db.product.findFirst({
     where: {
@@ -304,6 +331,15 @@ export async function findPublicCatalogProductsByStoreId(storeId: string) {
         },
       },
     },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/** Public catalog grid: same shape as reseller listing (no auth). */
+export async function findPublicCatalogProductsFullByStoreId(storeId: string) {
+  return db.product.findMany({
+    where: { storeId, isActive: true },
+    include: PRODUCT_LIST_INCLUDE,
     orderBy: { createdAt: "desc" },
   });
 }
