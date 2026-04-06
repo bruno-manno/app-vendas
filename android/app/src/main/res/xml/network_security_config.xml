@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<network-security-config>
-    <!-- Dev: allow HTTP so Capacitor can load http://127.0.0.1:3000 via adb reverse. -->
-    <base-config cleartextTrafficPermitted="true" />
-    <domain-config cleartextTrafficPermitted="false">
-        <!-- Replace with your production hostname when CAPACITOR_SERVER_URL is finalized. -->
-        <domain includeSubdomains="true">appvendas.example.com</domain>
-    </domain-config>
-</network-security-config>
