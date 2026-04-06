@@ -1,5 +1,5 @@
-<!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
+# Repository guidance
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
-<!-- END:nextjs-agent-rules -->
+- **frontend/** — Expo (React Native). Prefer Expo SDK docs and project-local `node_modules` when behavior differs from generic RN tutorials.
+- **backend/** — Express + Knex + PostgreSQL. Migrations and seeds live under `backend/db/`.
+- Read framework docs in `node_modules` when APIs differ from training data.
