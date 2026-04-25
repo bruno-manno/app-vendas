@@ -2,6 +2,12 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { validationResult } = require("express-validator");
 const knex = require("../db/knex");
+const {
+  countAdmins,
+  parsePocAdminEmails,
+  promoteFirstUserIfNoAdmin,
+  isPocAdminRegistrationOpen,
+} = require("../lib/roles");
 
 const JWT_EXPIRES = "15m";
 
@@ -18,6 +24,16 @@ async function ensureCart(userId) {
   return row;
 }
 
+function userResponse(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    createdAt: row.created_at,
+  };
+}
+
 async function register(req, res) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -29,24 +45,32 @@ async function register(req, res) {
   if (existing) {
     return res.status(409).json({ error: "Email already registered" });
   }
+
+  await promoteFirstUserIfNoAdmin();
+
+  let role = "buyer";
+  if (isPocAdminRegistrationOpen()) {
+    role = "admin";
+  } else {
+    const poc = parsePocAdminEmails();
+    const adminCount = await countAdmins();
+    role = poc.includes(normalizedEmail) || adminCount === 0 ? "admin" : "buyer";
+  }
+
   const passwordHash = await bcrypt.hash(password, 10);
   const [user] = await knex("users")
     .insert({
       name: String(name).trim(),
       email: normalizedEmail,
       password_hash: passwordHash,
+      role,
     })
-    .returning(["id", "name", "email", "created_at"]);
+    .returning(["id", "name", "email", "role", "created_at"]);
 
   await ensureCart(user.id);
   const token = signToken(user.id);
   return res.status(201).json({
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      createdAt: user.created_at,
-    },
+    user: userResponse(user),
     token,
     expiresIn: JWT_EXPIRES,
   });
@@ -67,15 +91,20 @@ async function login(req, res) {
   if (!ok) {
     return res.status(401).json({ error: "Invalid email or password" });
   }
+  await promoteFirstUserIfNoAdmin();
+  if (isPocAdminRegistrationOpen() && user.role !== "admin") {
+    await knex("users").where({ id: user.id }).update({ role: "admin" });
+    user.role = "admin";
+  }
+  const poc = parsePocAdminEmails();
+  if (poc.length > 0 && poc.includes(normalizedEmail) && user.role !== "admin") {
+    await knex("users").where({ id: user.id }).update({ role: "admin" });
+    user.role = "admin";
+  }
   await ensureCart(user.id);
   const token = signToken(user.id);
   return res.json({
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      createdAt: user.created_at,
-    },
+    user: userResponse(user),
     token,
     expiresIn: JWT_EXPIRES,
   });

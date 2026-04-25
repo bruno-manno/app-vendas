@@ -26,6 +26,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me-in-docker-compose}
       PORT: "4000"
       NODE_ENV: production
+      # POC: new signups + matching logins become admin (disable in real production)
+      POC_ADMIN_REGISTRATION: "true"
     depends_on:
       postgres:
         condition: service_healthy

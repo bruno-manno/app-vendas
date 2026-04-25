@@ -1,6 +1,7 @@
-const bcrypt = require("bcrypt");
-
 /**
+ * Seeds catalog only (categories + products). No demo user so the first
+ * registered account can become admin when the users table is empty.
+ *
  * @param { import("knex").Knex } knex
  */
 exports.seed = async function seed(knex) {
@@ -44,23 +45,5 @@ exports.seed = async function seed(knex) {
     },
   ]);
 
-  const passwordHash = await bcrypt.hash("demo123", 10);
-  const userRows = await knex("users")
-    .insert({
-      name: "Demo User",
-      email: "demo@example.com",
-      password_hash: passwordHash,
-    })
-    .returning("id");
-
-  const uid = typeof userRows[0] === "object" ? userRows[0].id : userRows[0];
-  await knex("carts").insert({ user_id: uid });
-
-  console.log(
-    JSON.stringify({
-      seeded: true,
-      demoEmail: "demo@example.com",
-      demoPassword: "demo123",
-    }),
-  );
+  console.log(JSON.stringify({ seeded: true, catalogOnly: true }));
 };

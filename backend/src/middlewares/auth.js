@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const knex = require("../db/knex");
 
 function getBearerToken(req) {
   const h = req.headers.authorization;
@@ -8,7 +9,7 @@ function getBearerToken(req) {
   return token.trim();
 }
 
-function verifyToken(req, res, next) {
+async function verifyToken(req, res, next) {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
     return res.status(500).json({ error: "Server misconfiguration" });
@@ -24,10 +25,18 @@ function verifyToken(req, res, next) {
     if (!payload || !Number.isFinite(userId)) {
       return res.status(401).json({ error: "Invalid token" });
     }
-    req.userId = userId;
+    const user = await knex("users").where({ id: userId }).first();
+    if (!user) {
+      return res.status(401).json({ error: "User not found" });
+    }
+    req.userId = user.id;
+    req.userRole = user.role;
     return next();
-  } catch {
-    return res.status(401).json({ error: "Invalid or expired token" });
+  } catch (e) {
+    if (e && (e.name === "JsonWebTokenError" || e.name === "TokenExpiredError")) {
+      return res.status(401).json({ error: "Invalid or expired token" });
+    }
+    return next(e);
   }
 }
 
