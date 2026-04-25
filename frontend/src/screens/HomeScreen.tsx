@@ -12,10 +12,10 @@ import {
 
 import { formatBRL } from "../lib/format";
 import { api } from "../services/api";
-import type { AppStackParamList } from "../navigation/types";
+import type { RootStackParamList } from "../navigation/types";
 import type { Product } from "../types";
 
-type Props = NativeStackScreenProps<AppStackParamList, "Home">;
+type Props = NativeStackScreenProps<RootStackParamList, "Home">;
 
 export function HomeScreen({ navigation }: Props) {
   const { data, isLoading, error } = useQuery({

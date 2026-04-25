@@ -7,13 +7,15 @@ import { CartScreen } from "../screens/CartScreen";
 import { CheckoutScreen } from "../screens/CheckoutScreen";
 import { HomeScreen } from "../screens/HomeScreen";
 import { LoginScreen } from "../screens/LoginScreen";
+import { ManageProductsScreen } from "../screens/ManageProductsScreen";
+import { ManageResellersScreen } from "../screens/ManageResellersScreen";
 import { ProductDetailsScreen } from "../screens/ProductDetailsScreen";
+import { ProductFormScreen } from "../screens/ProductFormScreen";
 import { ProfileScreen } from "../screens/ProfileScreen";
 import { RegisterScreen } from "../screens/RegisterScreen";
-import type { AppStackParamList, AuthStackParamList } from "./types";
+import type { RootStackParamList } from "./types";
 
-const Auth = createNativeStackNavigator<AuthStackParamList>();
-const App = createNativeStackNavigator<AppStackParamList>();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const navTheme = {
   ...DefaultTheme,
@@ -23,38 +25,8 @@ const navTheme = {
   },
 };
 
-function AuthNavigator() {
-  return (
-    <Auth.Navigator screenOptions={{ headerShown: true, title: "App Vendas" }}>
-      <Auth.Screen name="Login" component={LoginScreen} options={{ title: "Entrar" }} />
-      <Auth.Screen name="Register" component={RegisterScreen} options={{ title: "Criar conta" }} />
-    </Auth.Navigator>
-  );
-}
-
-function AppNavigator() {
-  return (
-    <App.Navigator
-      initialRouteName="Home"
-      screenOptions={{
-        headerShown: true,
-      }}
-    >
-      <App.Screen name="Home" component={HomeScreen} options={{ title: "Produtos" }} />
-      <App.Screen
-        name="ProductDetails"
-        component={ProductDetailsScreen}
-        options={{ title: "Detalhes" }}
-      />
-      <App.Screen name="Cart" component={CartScreen} options={{ title: "Carrinho" }} />
-      <App.Screen name="Checkout" component={CheckoutScreen} options={{ title: "Checkout" }} />
-      <App.Screen name="Profile" component={ProfileScreen} options={{ title: "Perfil" }} />
-    </App.Navigator>
-  );
-}
-
 export function RootNavigator() {
-  const { token, loading } = useAuth();
+  const { loading } = useAuth();
 
   if (loading) {
     return (
@@ -66,7 +38,41 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer theme={navTheme}>
-      {token ? <AppNavigator /> : <AuthNavigator />}
+      <Stack.Navigator
+        initialRouteName="Home"
+        screenOptions={{
+          headerShown: true,
+        }}
+      >
+        <Stack.Screen name="Home" component={HomeScreen} options={{ title: "Produtos" }} />
+        <Stack.Screen
+          name="ProductDetails"
+          component={ProductDetailsScreen}
+          options={{ title: "Detalhes" }}
+        />
+        <Stack.Screen name="Cart" component={CartScreen} options={{ title: "Carrinho" }} />
+        <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: "Checkout" }} />
+        <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: "Perfil" }} />
+        <Stack.Screen name="Login" component={LoginScreen} options={{ title: "Entrar" }} />
+        <Stack.Screen name="Register" component={RegisterScreen} options={{ title: "Criar conta" }} />
+        <Stack.Screen
+          name="ManageProducts"
+          component={ManageProductsScreen}
+          options={{ title: "Catálogo (gestão)" }}
+        />
+        <Stack.Screen
+          name="ManageResellers"
+          component={ManageResellersScreen}
+          options={{ title: "Equipe e revendedores" }}
+        />
+        <Stack.Screen
+          name="ProductForm"
+          component={ProductFormScreen}
+          options={({ route }) => ({
+            title: route.params?.productId ? "Editar produto" : "Novo produto",
+          })}
+        />
+      </Stack.Navigator>
     </NavigationContainer>
   );
 }

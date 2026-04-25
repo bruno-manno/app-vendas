@@ -11,13 +11,15 @@ import {
 } from "react-native";
 
 import { formatBRL } from "../lib/format";
+import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
-import type { AppStackParamList } from "../navigation/types";
+import type { RootStackParamList } from "../navigation/types";
 import type { CartItem } from "../types";
 
-type Props = NativeStackScreenProps<AppStackParamList, "Cart">;
+type Props = NativeStackScreenProps<RootStackParamList, "Cart">;
 
 export function CartScreen({ navigation }: Props) {
+  const { token } = useAuth();
   const queryClient = useQueryClient();
 
   const { data, isLoading, error } = useQuery({
@@ -29,6 +31,7 @@ export function CartScreen({ navigation }: Props) {
       }>("/cart");
       return res.data;
     },
+    enabled: !!token,
   });
 
   const removeMutation = useMutation({
@@ -39,6 +42,20 @@ export function CartScreen({ navigation }: Props) {
       await queryClient.invalidateQueries({ queryKey: ["cart"] });
     },
   });
+
+  if (!token) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.lead}>Entre para ver e usar seu carrinho.</Text>
+        <Pressable style={styles.primaryBtn} onPress={() => navigation.navigate("Login")}>
+          <Text style={styles.primaryBtnText}>Entrar</Text>
+        </Pressable>
+        <Pressable style={styles.linkWrap} onPress={() => navigation.navigate("Register")}>
+          <Text style={styles.link}>Criar conta</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -140,6 +157,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   checkoutBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
+  centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  lead: { fontSize: 16, color: "#334155", textAlign: "center", marginBottom: 16 },
+  primaryBtn: {
+    backgroundColor: "#0f172a",
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  primaryBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  linkWrap: { marginTop: 12 },
+  link: { color: "#2563eb", fontSize: 15 },
   errorText: { color: "#b91c1c" },
 });

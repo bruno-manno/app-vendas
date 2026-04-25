@@ -1,7 +1,10 @@
+export type UserRole = "buyer" | "reseller" | "admin";
+
 export type User = {
   id: number;
   name: string;
   email: string;
+  role?: UserRole;
 };
 
 export type Product = {
@@ -11,6 +14,11 @@ export type Product = {
   price: string | number;
   category_id: number;
   category_name?: string | null;
+};
+
+export type Category = {
+  id: number;
+  name: string;
 };
 
 export type CartItem = {

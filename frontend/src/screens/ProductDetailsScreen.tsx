@@ -12,14 +12,16 @@ import {
 } from "react-native";
 
 import { formatBRL } from "../lib/format";
+import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
-import type { AppStackParamList } from "../navigation/types";
+import type { RootStackParamList } from "../navigation/types";
 import type { Product } from "../types";
 
-type Props = NativeStackScreenProps<AppStackParamList, "ProductDetails">;
+type Props = NativeStackScreenProps<RootStackParamList, "ProductDetails">;
 
 export function ProductDetailsScreen({ route, navigation }: Props) {
   const { productId } = route.params;
+  const { token } = useAuth();
   const queryClient = useQueryClient();
   const [qty, setQty] = useState(1);
 
@@ -46,6 +48,17 @@ export function ProductDetailsScreen({ route, navigation }: Props) {
       Alert.alert("Erro", "Não foi possível adicionar ao carrinho.");
     },
   });
+
+  function onAddPress() {
+    if (!token) {
+      Alert.alert("Conta necessária", "Entre ou cadastre-se para adicionar ao carrinho.", [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Entrar", onPress: () => navigation.navigate("Login") },
+      ]);
+      return;
+    }
+    addMutation.mutate();
+  }
 
   if (isLoading || !data) {
     return (
@@ -85,13 +98,16 @@ export function ProductDetailsScreen({ route, navigation }: Props) {
 
       <Pressable
         style={[styles.primaryBtn, addMutation.isPending && styles.btnDisabled]}
-        onPress={() => addMutation.mutate()}
+        onPress={onAddPress}
         disabled={addMutation.isPending}
       >
         <Text style={styles.primaryBtnText}>
           {addMutation.isPending ? "Adicionando…" : "Adicionar ao carrinho"}
         </Text>
       </Pressable>
+      {!token ? (
+        <Text style={styles.hint}>Entre para comprar. O catálogo é público.</Text>
+      ) : null}
     </ScrollView>
   );
 }
@@ -130,4 +146,5 @@ const styles = StyleSheet.create({
   },
   btnDisabled: { opacity: 0.6 },
   primaryBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  hint: { marginTop: 12, fontSize: 14, color: "#64748b", textAlign: "center" },
 });

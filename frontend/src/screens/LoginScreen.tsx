@@ -11,10 +11,11 @@ import {
   View,
 } from "react-native";
 
+import { getApiErrorMessage } from "../lib/apiErrors";
 import { useAuth } from "../context/AuthContext";
-import type { AuthStackParamList } from "../navigation/types";
+import type { RootStackParamList } from "../navigation/types";
 
-type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
+type Props = NativeStackScreenProps<RootStackParamList, "Login">;
 
 export function LoginScreen({ navigation }: Props) {
   const { signIn } = useAuth();
@@ -26,12 +27,14 @@ export function LoginScreen({ navigation }: Props) {
     setBusy(true);
     try {
       await signIn(email.trim(), password);
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        navigation.navigate("Home");
+      }
     } catch (e: unknown) {
-      const msg =
-        typeof e === "object" && e !== null && "response" in e
-          ? String((e as { response?: { data?: { error?: string } } }).response?.data?.error)
-          : "Não foi possível entrar.";
-      Alert.alert("Erro", msg || "Não foi possível entrar.");
+      const msg = getApiErrorMessage(e, "Não foi possível entrar.");
+      Alert.alert("Erro", msg);
     } finally {
       setBusy(false);
     }

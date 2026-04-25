@@ -1,16 +1,24 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import React from "react";
+import React, { useEffect } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { formatBRL } from "../lib/format";
+import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
-import type { AppStackParamList } from "../navigation/types";
+import type { RootStackParamList } from "../navigation/types";
 
-type Props = NativeStackScreenProps<AppStackParamList, "Checkout">;
+type Props = NativeStackScreenProps<RootStackParamList, "Checkout">;
 
 export function CheckoutScreen({ navigation }: Props) {
+  const { token } = useAuth();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!token) {
+      navigation.replace("Login");
+    }
+  }, [token, navigation]);
 
   const checkoutMutation = useMutation({
     mutationFn: async () => {
@@ -24,6 +32,14 @@ export function CheckoutScreen({ navigation }: Props) {
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
   });
+
+  if (!token) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
 
   if (checkoutMutation.isSuccess && checkoutMutation.data) {
     const o = checkoutMutation.data;
