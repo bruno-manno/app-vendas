@@ -1,8 +1,9 @@
 const { validationResult } = require("express-validator");
 const knex = require("../db/knex");
+const { jsonError, validationError } = require("../lib/httpError");
 
-async function list(req, res) {
-  const rows = await knex("products")
+function productListQuery() {
+  return knex("products")
     .select(
       "products.id",
       "products.name",
@@ -11,15 +12,23 @@ async function list(req, res) {
       "products.category_id",
       "categories.name as category_name",
     )
-    .leftJoin("categories", "products.category_id", "categories.id")
-    .orderBy("products.id", "asc");
+    .leftJoin("categories", "products.category_id", "categories.id");
+}
+
+async function list(req, res) {
+  const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+  let q = productListQuery();
+  if (search.length > 0) {
+    q = q.whereILike("products.name", `%${search}%`);
+  }
+  const rows = await q.orderBy("products.id", "asc");
   return res.json({ products: rows });
 }
 
 async function getById(req, res) {
   const id = Number.parseInt(req.params.id, 10);
   if (!Number.isFinite(id)) {
-    return res.status(400).json({ error: "Invalid product id" });
+    return jsonError(res, 400, "VALIDATION_ERROR", "ID do produto inválido.");
   }
   const row = await knex("products")
     .select(
@@ -34,7 +43,7 @@ async function getById(req, res) {
     .where("products.id", id)
     .first();
   if (!row) {
-    return res.status(404).json({ error: "Product not found" });
+    return jsonError(res, 404, "NOT_FOUND", "Produto não encontrado.");
   }
   return res.json({ product: row });
 }
@@ -42,12 +51,12 @@ async function getById(req, res) {
 async function create(req, res) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() });
+    return validationError(res, errors);
   }
   const { name, description, price, categoryId } = req.body;
   const cat = await knex("categories").where({ id: categoryId }).first();
   if (!cat) {
-    return res.status(404).json({ error: "Category not found" });
+    return jsonError(res, 404, "NOT_FOUND", "Categoria não encontrada.");
   }
   const [row] = await knex("products")
     .insert({
@@ -75,15 +84,15 @@ async function create(req, res) {
 async function update(req, res) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() });
+    return validationError(res, errors);
   }
   const id = Number.parseInt(req.params.id, 10);
   if (!Number.isFinite(id)) {
-    return res.status(400).json({ error: "Invalid product id" });
+    return jsonError(res, 400, "VALIDATION_ERROR", "ID do produto inválido.");
   }
   const existing = await knex("products").where({ id }).first();
   if (!existing) {
-    return res.status(404).json({ error: "Product not found" });
+    return jsonError(res, 404, "NOT_FOUND", "Produto não encontrado.");
   }
   const { name, description, price, categoryId } = req.body;
   const patch = {};
@@ -93,12 +102,12 @@ async function update(req, res) {
   if (categoryId !== undefined) {
     const cat = await knex("categories").where({ id: categoryId }).first();
     if (!cat) {
-      return res.status(404).json({ error: "Category not found" });
+      return jsonError(res, 404, "NOT_FOUND", "Categoria não encontrada.");
     }
     patch.category_id = categoryId;
   }
   if (Object.keys(patch).length === 0) {
-    return res.status(400).json({ error: "No fields to update" });
+    return jsonError(res, 400, "VALIDATION_ERROR", "Nenhum campo para atualizar.");
   }
   await knex("products").where({ id }).update(patch);
   const out = await knex("products")
@@ -119,11 +128,11 @@ async function update(req, res) {
 async function remove(req, res) {
   const id = Number.parseInt(req.params.id, 10);
   if (!Number.isFinite(id)) {
-    return res.status(400).json({ error: "Invalid product id" });
+    return jsonError(res, 400, "VALIDATION_ERROR", "ID do produto inválido.");
   }
   const deleted = await knex("products").where({ id }).del();
   if (!deleted) {
-    return res.status(404).json({ error: "Product not found" });
+    return jsonError(res, 404, "NOT_FOUND", "Produto não encontrado.");
   }
   return res.status(204).send();
 }

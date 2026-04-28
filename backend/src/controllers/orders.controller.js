@@ -1,5 +1,6 @@
 const knex = require("../db/knex");
 const { getOrCreateCart } = require("./cart.controller");
+const { jsonError } = require("../lib/httpError");
 
 async function checkout(req, res) {
   const userId = req.userId;
@@ -15,7 +16,7 @@ async function checkout(req, res) {
     );
 
   if (items.length === 0) {
-    return res.status(400).json({ error: "Cart is empty" });
+    return jsonError(res, 400, "VALIDATION_ERROR", "Carrinho vazio.");
   }
 
   let total = 0;
@@ -63,9 +64,8 @@ async function checkout(req, res) {
         createdAt: order.created_at,
       },
     });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: "Checkout failed" });
+  } catch (_e) {
+    return jsonError(res, 500, "INTERNAL_ERROR", "Não foi possível concluir o pedido.");
   }
 }
 
