@@ -65,7 +65,7 @@ export function RegisterScreen({ navigation }: Props) {
             onChangeText={setEmail}
             placeholder="voce@exemplo.com"
           />
-          <Text style={styles.label}>Senha (mín. 6 caracteres)</Text>
+          <Text style={styles.label}>Senha (mín. 8 caracteres)</Text>
           <TextInput
             style={styles.input}
             secureTextEntry

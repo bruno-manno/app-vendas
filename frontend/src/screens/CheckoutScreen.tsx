@@ -4,6 +4,8 @@ import React, { useEffect } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { formatBRL } from "../lib/format";
+import { getApiErrorMessage } from "../lib/apiErrors";
+import { showToastError, showToastSuccess } from "../lib/toast";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 import type { RootStackParamList } from "../navigation/types";
@@ -30,6 +32,10 @@ export function CheckoutScreen({ navigation }: Props) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["cart"] });
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
+      showToastSuccess("Pedido concluído com sucesso.");
+    },
+    onError: (e) => {
+      showToastError(getApiErrorMessage(e, "Não foi possível finalizar o pedido."));
     },
   });
 

@@ -91,16 +91,24 @@ export function ProfileScreen({ navigation }: Props) {
         </Pressable>
       ) : null}
 
-      <Text style={styles.sectionTitle}>Meus pedidos</Text>
+      <Pressable style={styles.teamBtn} onPress={() => navigation.navigate("EditProfile")}>
+        <Text style={styles.teamBtnText}>Editar perfil</Text>
+      </Pressable>
+
+      <Pressable style={styles.manageBtn} onPress={() => navigation.navigate("MyOrders")}>
+        <Text style={styles.manageBtnText}>Ver meus pedidos</Text>
+      </Pressable>
+
+      <Text style={styles.sectionTitle}>Últimos pedidos</Text>
       {isLoading ? (
         <ActivityIndicator style={{ marginTop: 12 }} />
       ) : (
         <FlatList
-          data={ordersData ?? []}
+          data={(ordersData ?? []).slice(0, 3)}
           keyExtractor={(item) => String(item.id)}
           ListEmptyComponent={<Text style={styles.empty}>Nenhum pedido ainda.</Text>}
           renderItem={({ item }) => (
-            <View style={styles.orderCard}>
+            <Pressable style={styles.orderCard} onPress={() => navigation.navigate("OrderDetails", { orderId: item.id })}>
               <Text style={styles.orderId}>Pedido #{item.id}</Text>
               <Text style={styles.orderMeta}>
                 {formatBRL(item.total)} · {item.status}
@@ -108,7 +116,7 @@ export function ProfileScreen({ navigation }: Props) {
               <Text style={styles.orderDate}>
                 {new Date(item.createdAt).toLocaleString("pt-BR")}
               </Text>
-            </View>
+            </Pressable>
           )}
         />
       )}

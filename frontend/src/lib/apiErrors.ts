@@ -26,6 +26,10 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
     return fallback;
   }
 
+  if (typeof data.message === "string" && data.message.length > 0) {
+    return data.message;
+  }
+
   if (typeof data.error === "string" && data.error.length > 0) {
     return data.error;
   }

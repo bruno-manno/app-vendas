@@ -3,7 +3,6 @@ import axios from "axios";
 const baseURL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
 
 if (__DEV__) {
-  // eslint-disable-next-line no-console -- helps verify LAN URL on physical devices
   console.log("[api] EXPO_PUBLIC_API_URL →", baseURL);
 }
 
