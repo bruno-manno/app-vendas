@@ -1,4 +1,5 @@
-require("dotenv").config();
+const { loadEnv } = require("./config/env");
+loadEnv();
 
 const Sentry = require("@sentry/node");
 const app = require("./app");

@@ -13,7 +13,8 @@
   "scripts": {
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "format": "npm run format --workspaces --if-present"
+    "format": "npm run format --workspaces --if-present",
+    "db:test:setup": "npm run db:test:setup --workspace backend"
   },
   "overrides": {
     "eslint": "9.18.0"
