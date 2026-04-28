@@ -1,4 +1,5 @@
 const knex = require("../db/knex");
+const { jsonError } = require("../lib/httpError");
 
 async function list(req, res) {
   const rows = await knex("categories").select("id", "name").orderBy("id", "asc");
@@ -8,11 +9,11 @@ async function list(req, res) {
 async function productsByCategory(req, res) {
   const id = Number.parseInt(req.params.id, 10);
   if (!Number.isFinite(id)) {
-    return res.status(400).json({ error: "Invalid category id" });
+    return jsonError(res, 400, "VALIDATION_ERROR", "ID da categoria inválido.");
   }
   const cat = await knex("categories").where({ id }).first();
   if (!cat) {
-    return res.status(404).json({ error: "Category not found" });
+    return jsonError(res, 404, "NOT_FOUND", "Categoria não encontrada.");
   }
   const products = await knex("products")
     .where({ category_id: id })

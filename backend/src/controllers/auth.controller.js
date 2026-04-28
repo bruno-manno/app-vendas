@@ -2,6 +2,9 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { validationResult } = require("express-validator");
 const knex = require("../db/knex");
+const { jsonError, validationError } = require("../lib/httpError");
+const { sendPasswordResetEmail } = require("../lib/mail");
+const { generateResetToken, hashToken } = require("../lib/resetToken");
 const {
   countAdmins,
   parsePocAdminEmails,
@@ -34,16 +37,23 @@ function userResponse(row) {
   };
 }
 
+function buildPasswordResetUrl(rawToken) {
+  const base = process.env.PASSWORD_RESET_URL_BASE || "appvendas://reset-password";
+  const trimmed = base.replace(/\/$/, "");
+  const sep = trimmed.includes("?") ? "&" : "?";
+  return `${trimmed}${sep}token=${encodeURIComponent(rawToken)}`;
+}
+
 async function register(req, res) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() });
+    return validationError(res, errors);
   }
   const { name, email, password } = req.body;
   const normalizedEmail = String(email).trim().toLowerCase();
   const existing = await knex("users").where({ email: normalizedEmail }).first();
   if (existing) {
-    return res.status(409).json({ error: "Email already registered" });
+    return jsonError(res, 409, "CONFLICT", "Este e-mail já está cadastrado.");
   }
 
   await promoteFirstUserIfNoAdmin();
@@ -79,17 +89,17 @@ async function register(req, res) {
 async function login(req, res) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() });
+    return validationError(res, errors);
   }
   const { email, password } = req.body;
   const normalizedEmail = String(email).trim().toLowerCase();
   const user = await knex("users").where({ email: normalizedEmail }).first();
   if (!user) {
-    return res.status(401).json({ error: "Invalid email or password" });
+    return jsonError(res, 401, "UNAUTHORIZED", "E-mail ou senha inválidos.");
   }
   const ok = await bcrypt.compare(password, user.password_hash);
   if (!ok) {
-    return res.status(401).json({ error: "Invalid email or password" });
+    return jsonError(res, 401, "UNAUTHORIZED", "E-mail ou senha inválidos.");
   }
   await promoteFirstUserIfNoAdmin();
   if (isPocAdminRegistrationOpen() && user.role !== "admin") {
@@ -110,4 +120,66 @@ async function login(req, res) {
   });
 }
 
-module.exports = { register, login, signToken };
+const FORGOT_PASSWORD_MESSAGE =
+  "Se este e-mail estiver cadastrado, você receberá instruções para redefinir a senha.";
+
+async function forgotPassword(req, res) {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return validationError(res, errors);
+  }
+  const email = String(req.body.email).trim().toLowerCase();
+  const user = await knex("users").where({ email }).first();
+  if (user) {
+    await knex("password_reset_tokens").where({ user_id: user.id }).del();
+    const { raw, hash } = generateResetToken();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await knex("password_reset_tokens").insert({
+      user_id: user.id,
+      token_hash: hash,
+      expires_at: expiresAt,
+    });
+    try {
+      await sendPasswordResetEmail({ to: user.email, resetUrl: buildPasswordResetUrl(raw) });
+    } catch (e) {
+      await knex("password_reset_tokens").where({ user_id: user.id }).del();
+      return jsonError(
+        res,
+        503,
+        "EMAIL_UNAVAILABLE",
+        "Não foi possível enviar o e-mail. Tente novamente mais tarde.",
+      );
+    }
+  }
+  return res.json({ message: FORGOT_PASSWORD_MESSAGE });
+}
+
+async function resetPassword(req, res) {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return validationError(res, errors);
+  }
+  const { token, newPassword } = req.body;
+  const tokenHash = hashToken(token);
+  const row = await knex("password_reset_tokens").where({ token_hash: tokenHash }).first();
+  if (!row) {
+    return jsonError(res, 400, "INVALID_TOKEN", "Link inválido ou expirado. Solicite um novo.");
+  }
+  const expires = row.expires_at instanceof Date ? row.expires_at : new Date(row.expires_at);
+  if (expires.getTime() < Date.now()) {
+    await knex("password_reset_tokens").where({ id: row.id }).del();
+    return jsonError(res, 400, "INVALID_TOKEN", "Link expirado. Solicite um novo.");
+  }
+  const passwordHash = await bcrypt.hash(String(newPassword), 10);
+  try {
+    await knex.transaction(async (trx) => {
+      await trx("users").where({ id: row.user_id }).update({ password_hash: passwordHash });
+      await trx("password_reset_tokens").where({ user_id: row.user_id }).del();
+    });
+  } catch (e) {
+    return jsonError(res, 500, "INTERNAL_ERROR", "Não foi possível atualizar a senha.");
+  }
+  return res.json({ message: "Senha atualizada com sucesso." });
+}
+
+module.exports = { register, login, signToken, forgotPassword, resetPassword };

@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const rateLimit = require("express-rate-limit");
 const authController = require("./controllers/auth.controller");
 const productsController = require("./controllers/products.controller");
 const categoriesController = require("./controllers/categories.controller");
@@ -12,13 +13,40 @@ const authValidators = require("./validators/auth");
 const cartValidators = require("./validators/cart");
 const productValidators = require("./validators/product");
 const userValidators = require("./validators/users");
+const { jsonError } = require("./lib/httpError");
+const { resolveCorsOrigin } = require("./lib/corsOptions");
 
 const app = express();
 
-const corsOrigin = process.env.CORS_ORIGIN;
+const isTest = process.env.NODE_ENV === "test";
+
+const authLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isTest ? 10_000 : 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "RATE_LIMIT", message: "Muitas tentativas. Aguarde e tente novamente." },
+});
+
+const authForgotLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: isTest ? 10_000 : 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "RATE_LIMIT", message: "Muitas solicitações. Aguarde e tente novamente." },
+});
+
+const authRegisterLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: isTest ? 10_000 : 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "RATE_LIMIT", message: "Muitas tentativas de cadastro. Aguarde." },
+});
+
 app.use(
   cors({
-    origin: corsOrigin === undefined || corsOrigin === "" ? true : corsOrigin === "*" ? true : corsOrigin,
+    origin: resolveCorsOrigin(process.env.CORS_ORIGIN, process.env.NODE_ENV),
     credentials: true,
   }),
 );
@@ -28,8 +56,18 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true });
 });
 
-app.post("/auth/register", authValidators.register, authController.register);
-app.post("/auth/login", authValidators.login, authController.login);
+app.post("/auth/register", authRegisterLimiter, authValidators.register, authController.register);
+app.post("/auth/login", authLoginLimiter, authValidators.login, authController.login);
+app.post(
+  "/auth/forgot-password",
+  authForgotLimiter,
+  authValidators.forgotPassword,
+  authController.forgotPassword,
+);
+app.post("/auth/reset-password", authValidators.resetPassword, authController.resetPassword);
+
+app.get("/users/me", verifyToken, usersController.me);
+app.put("/users/me", verifyToken, userValidators.updateMe, usersController.updateMe);
 
 app.get("/users", verifyToken, requireRole("admin"), usersController.list);
 app.patch(
@@ -67,5 +105,26 @@ app.post("/cart/remove", verifyToken, cartValidators.remove, cartController.remo
 
 app.post("/checkout", verifyToken, ordersController.checkout);
 app.get("/orders", verifyToken, ordersController.listOrders);
+app.get("/orders/my", verifyToken, ordersController.listOrders);
+
+app.use((err, req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+  if (process.env.SENTRY_DSN) {
+    try {
+      const Sentry = require("@sentry/node");
+      Sentry.captureException(err);
+    } catch (_) {
+      /* optional dependency wiring */
+    }
+  }
+  if (process.env.NODE_ENV !== "production") {
+    console.error(err);
+  } else {
+    console.error(err.message || "Internal server error");
+  }
+  return jsonError(res, 500, "INTERNAL_ERROR", "Algo deu errado. Tente novamente.");
+});
 
 module.exports = app;
