@@ -11,6 +11,8 @@ import {
 } from "react-native";
 
 import { formatBRL } from "../lib/format";
+import { getApiErrorMessage } from "../lib/apiErrors";
+import { showToastError, showToastSuccess } from "../lib/toast";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 import type { RootStackParamList } from "../navigation/types";
@@ -40,6 +42,10 @@ export function CartScreen({ navigation }: Props) {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["cart"] });
+      showToastSuccess("Item removido do carrinho.");
+    },
+    onError: (e) => {
+      showToastError(getApiErrorMessage(e, "Não foi possível remover o item."));
     },
   });
 

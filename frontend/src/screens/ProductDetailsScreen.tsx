@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,8 @@ import {
 } from "react-native";
 
 import { formatBRL } from "../lib/format";
+import { getApiErrorMessage } from "../lib/apiErrors";
+import { showToastError, showToastSuccess } from "../lib/toast";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 import type { RootStackParamList } from "../navigation/types";
@@ -39,22 +40,17 @@ export function ProductDetailsScreen({ route, navigation }: Props) {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["cart"] });
-      Alert.alert("Carrinho", "Produto adicionado ao carrinho.", [
-        { text: "Continuar", style: "cancel" },
-        { text: "Ver carrinho", onPress: () => navigation.navigate("Cart") },
-      ]);
+      showToastSuccess("Item adicionado ao carrinho.");
     },
-    onError: () => {
-      Alert.alert("Erro", "Não foi possível adicionar ao carrinho.");
+    onError: (e) => {
+      showToastError(getApiErrorMessage(e, "Não foi possível adicionar ao carrinho."));
     },
   });
 
   function onAddPress() {
     if (!token) {
-      Alert.alert("Conta necessária", "Entre ou cadastre-se para adicionar ao carrinho.", [
-        { text: "Cancelar", style: "cancel" },
-        { text: "Entrar", onPress: () => navigation.navigate("Login") },
-      ]);
+      showToastError("Entre ou cadastre-se para adicionar ao carrinho.");
+      navigation.navigate("Login");
       return;
     }
     addMutation.mutate();

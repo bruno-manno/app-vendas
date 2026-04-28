@@ -1,12 +1,13 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
-import React, { useLayoutEffect } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 
@@ -18,10 +19,19 @@ import type { Product } from "../types";
 type Props = NativeStackScreenProps<RootStackParamList, "Home">;
 
 export function HomeScreen({ navigation }: Props) {
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(id);
+  }, [search]);
   const { data, isLoading, error } = useQuery({
-    queryKey: ["products"],
+    queryKey: ["products", debouncedSearch],
     queryFn: async () => {
-      const res = await api.get<{ products: Product[] }>("/products");
+      const res = await api.get<{ products: Product[] }>("/products", {
+        params: debouncedSearch ? { search: debouncedSearch } : undefined,
+      });
       return res.data.products;
     },
   });
@@ -62,6 +72,14 @@ export function HomeScreen({ navigation }: Props) {
       contentContainerStyle={styles.list}
       data={data ?? []}
       keyExtractor={(item) => String(item.id)}
+      ListHeaderComponent={
+        <TextInput
+          style={styles.search}
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Buscar produto..."
+        />
+      }
       renderItem={({ item }) => (
         <Pressable
           style={styles.card}
@@ -90,6 +108,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: "700", color: "#0f172a" },
   meta: { marginTop: 4, color: "#64748b", fontSize: 14 },
   price: { marginTop: 8, fontSize: 16, fontWeight: "600", color: "#0f172a" },
+  search: { marginBottom: 12, backgroundColor: "#fff", borderRadius: 8, borderWidth: 1, borderColor: "#cbd5e1", paddingHorizontal: 12, paddingVertical: 10 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   errorText: { color: "#b91c1c", textAlign: "center" },
   headerActions: { flexDirection: "row", gap: 16, marginRight: 8 },

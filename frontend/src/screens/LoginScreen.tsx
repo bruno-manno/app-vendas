@@ -1,7 +1,6 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import React, { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,6 +11,7 @@ import {
 } from "react-native";
 
 import { getApiErrorMessage } from "../lib/apiErrors";
+import { showToastError } from "../lib/toast";
 import { useAuth } from "../context/AuthContext";
 import type { RootStackParamList } from "../navigation/types";
 
@@ -34,7 +34,7 @@ export function LoginScreen({ navigation }: Props) {
       }
     } catch (e: unknown) {
       const msg = getApiErrorMessage(e, "Não foi possível entrar.");
-      Alert.alert("Erro", msg);
+      showToastError(msg);
     } finally {
       setBusy(false);
     }
@@ -72,6 +72,9 @@ export function LoginScreen({ navigation }: Props) {
         </Pressable>
         <Pressable onPress={() => navigation.navigate("Register")} style={styles.linkWrap}>
           <Text style={styles.link}>Não tem conta? Cadastre-se</Text>
+        </Pressable>
+        <Pressable onPress={() => navigation.navigate("ForgotPassword")} style={styles.linkWrap}>
+          <Text style={styles.link}>Esqueci minha senha</Text>
         </Pressable>
       </View>
     </KeyboardAvoidingView>
