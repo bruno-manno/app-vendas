@@ -21,7 +21,7 @@ if (process.env.EXPO_PUBLIC_SENTRY_DSN) {
   });
 }
 
-export default function App() {
+function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -32,3 +32,5 @@ export default function App() {
     </QueryClientProvider>
   );
 }
+
+export default Sentry.wrap(App);

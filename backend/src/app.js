@@ -114,7 +114,17 @@ app.use((err, req, res, next) => {
   if (process.env.SENTRY_DSN) {
     try {
       const Sentry = require("@sentry/node");
-      Sentry.captureException(err);
+      Sentry.withScope((scope) => {
+        if (req.userId) {
+          scope.setUser({ id: String(req.userId) });
+        }
+        scope.setTag("route", req.originalUrl || req.url || "unknown");
+        scope.setContext("request", {
+          method: req.method,
+          path: req.path,
+        });
+        Sentry.captureException(err);
+      });
     } catch (_) {
       /* optional dependency wiring */
     }

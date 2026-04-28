@@ -1,13 +1,11 @@
 import axios from "axios";
+import * as Sentry from "@sentry/react-native";
 
-const baseURL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
-
-if (__DEV__) {
-  console.log("[api] EXPO_PUBLIC_API_URL →", baseURL);
-}
+import { apiBaseUrl } from "../config/env";
 
 export const api = axios.create({
-  baseURL,
+  baseURL: apiBaseUrl,
+  timeout: 15000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -35,6 +33,13 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    const status = error?.response?.status;
+    if (!error?.response && !error?.message) {
+      error.message = "Falha de conexão. Verifique sua internet e tente novamente.";
+    }
+    if (status >= 500 || !status) {
+      Sentry.captureException(error);
+    }
     if (error?.response?.status === 401 && unauthorizedHandler) {
       unauthorizedHandler();
     }

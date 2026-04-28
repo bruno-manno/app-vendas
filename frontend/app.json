@@ -23,7 +23,10 @@
     },
     "android": {
       "package": "com.appvendas.mobile",
-      "usesCleartextTraffic": true,
+      "permissions": [
+        "INTERNET"
+      ],
+      "usesCleartextTraffic": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"

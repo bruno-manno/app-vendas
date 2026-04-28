@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import * as Sentry from "@sentry/react-native";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { api, setAuthToken, setUnauthorizedHandler } from "../services/api";
@@ -30,6 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(null);
     setUser(null);
     setAuthToken(null);
+    Sentry.setUser(null);
   }, []);
 
   const updateUser = useCallback(async (nextUser: User) => {
@@ -52,9 +54,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const storedUser = await SecureStore.getItemAsync(USER_KEY);
         if (cancelled) return;
         if (storedToken && storedUser) {
+          const parsedUser = JSON.parse(storedUser) as User;
           setToken(storedToken);
           setAuthToken(storedToken);
-          setUser(JSON.parse(storedUser) as User);
+          setUser(parsedUser);
+          Sentry.setUser({ id: String(parsedUser.id), email: parsedUser.email });
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -74,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthToken(t);
     setToken(t);
     setUser(u);
+    Sentry.setUser({ id: String(u.id), email: u.email });
   }, []);
 
   const signUp = useCallback(async (name: string, email: string, password: string) => {
@@ -89,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthToken(t);
     setToken(t);
     setUser(u);
+    Sentry.setUser({ id: String(u.id), email: u.email });
   }, []);
 
   const value = useMemo<AuthContextValue>(
