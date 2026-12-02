@@ -46,7 +46,7 @@ Copy [.env.example](.env.example) and adjust.
    cp .env.example .env   # set DATABASE_URL, JWT_SECRET, PORT
    npm install
    npx knex migrate:latest
-   npx knex seed:run      # dev-only seed; demo@example.com / demo123
+   npx knex seed:run      # dev-only seed: catalog only, no demo user (the first account registered becomes admin)
    npm run dev
    ```
 
