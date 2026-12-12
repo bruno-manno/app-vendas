@@ -31,7 +31,8 @@ Copy [.env.example](.env.example) and adjust.
 | Variable | Where | Purpose |
 |----------|--------|---------|
 | `DATABASE_URL` | `backend/.env` (local) / Compose | PostgreSQL connection string |
-| `JWT_SECRET` | `backend/.env` / Compose | Secret for signing JWTs (never commit) |
+| `TEST_DATABASE_URL` | `backend/.env` | Database for the backend tests; its name must end in `_test` (default: `app_vendas_test` on localhost) |
+| `JWT_SECRET` | `backend/.env` / root `.env` for Compose | Secret for signing JWTs (never commit). In production the API only starts with a random value of 32+ characters |
 | `PORT` | `backend/.env` | API port (default `4000`) |
 | `CORS_ORIGIN` | `backend/.env` | Optional CORS origin(s); omit for permissive dev |
 | `EXPO_PUBLIC_API_URL` | Expo / `frontend` | API base URL (e.g. `http://localhost:4000`; Android emulator often `http://10.0.2.2:4000`) |
@@ -43,11 +44,17 @@ Copy [.env.example](.env.example) and adjust.
 
    ```bash
    cd backend
-   cp .env.example .env   # set DATABASE_URL, JWT_SECRET, PORT
+   cp ../.env.example .env   # set DATABASE_URL, JWT_SECRET, PORT
    npm install
    npx knex migrate:latest
-   npx knex seed:run      # dev-only seed: catalog only, no demo user (the first account registered becomes admin)
+   npx knex seed:run      # dev-only: loads the catalog and DELETES existing users and orders
    npm run dev
+   ```
+
+   New accounts are always buyers. To get an admin, register in the app and run:
+
+   ```bash
+   npm run admin:grant -- you@example.com
    ```
 
 3. **Frontend**
@@ -62,16 +69,23 @@ Copy [.env.example](.env.example) and adjust.
 
 ## Docker Compose
 
-From the repo root:
+Set a strong `JWT_SECRET` in a `.env` file at the repo root (the API refuses to start without it), then:
 
 ```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # value for JWT_SECRET
 docker compose up --build
+```
+
+To make a registered account admin:
+
+```bash
+docker compose exec backend node scripts/grant-admin.js you@example.com
 ```
 
 - Postgres: port **5432** (default user/password/db in [docker-compose.yml](docker-compose.yml)).
 - Backend: **http://localhost:4000**
 
-The backend image runs `knex migrate:latest` on startup, then `node src/server.js`. **Seeding** is not run automatically in production containers; use `knex seed:run` manually against a dev/staging database if needed.
+The backend image runs `knex migrate:latest` on startup, then `node src/server.js`. **Seeding** is not run automatically and is refused in production. It deletes every user and order, so only use it on a database you can lose.
 
 ## Scripts (root)
 
@@ -83,7 +97,7 @@ The backend image runs `knex migrate:latest` on startup, then `node src/server.j
 
 ### Testing notes
 
-- **Backend:** integration tests require `DATABASE_URL` (see `backend/jest.globalSetup.js`). Run Postgres locally or use Docker Compose before `npm run test -w backend`.
+- **Backend:** integration tests need PostgreSQL. They create, migrate and **erase** the `TEST_DATABASE_URL` database; `DATABASE_URL` is never used, and a name that does not end in `_test` is refused. To start only the database: `docker compose up -d postgres`.
 - **Frontend:** Jest uses `ts-jest` with a Node environment for small unit tests (e.g. `src/lib/format.test.ts`). Add `@testing-library/react-native` later if you want component tests; peer constraints may require matching `react-test-renderer` to your React version.
 
 ## CI/CD
@@ -91,7 +105,7 @@ The backend image runs `knex migrate:latest` on startup, then `node src/server.j
 [.github/workflows/ci.yml](.github/workflows/ci.yml) runs:
 
 1. **test** — `npm ci`, lint backend/frontend, Jest tests (Postgres service for backend integration tests).
-2. **build** — `docker build` for `./backend`.
+2. **build** — builds the API image (`docker build -f backend/Dockerfile .`), in parallel with the tests.
 3. **deploy** — placeholder step on `main` pushes (replace with your host pipeline).
 
 Mobile store binaries (EAS Build, etc.) are outside this workflow unless you add them.

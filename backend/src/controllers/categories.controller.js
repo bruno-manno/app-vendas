@@ -1,5 +1,6 @@
 const knex = require("../db/knex");
 const { jsonError } = require("../lib/httpError");
+const { parseId } = require("../lib/limits");
 
 async function list(req, res) {
   const rows = await knex("categories").select("id", "name").orderBy("id", "asc");
@@ -7,8 +8,8 @@ async function list(req, res) {
 }
 
 async function productsByCategory(req, res) {
-  const id = Number.parseInt(req.params.id, 10);
-  if (!Number.isFinite(id)) {
+  const id = parseId(req.params.id);
+  if (id === null) {
     return jsonError(res, 400, "VALIDATION_ERROR", "ID da categoria inválido.");
   }
   const cat = await knex("categories").where({ id }).first();

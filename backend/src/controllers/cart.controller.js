@@ -1,6 +1,7 @@
 const { validationResult } = require("express-validator");
 const knex = require("../db/knex");
 const { jsonError, validationError } = require("../lib/httpError");
+const { MAX_CART_QUANTITY } = require("../lib/limits");
 
 async function getOrCreateCart(userId) {
   let cart = await knex("carts").where({ user_id: userId }).first();
@@ -54,7 +55,17 @@ async function add(req, res) {
   }
 
   const cart = await getOrCreateCart(req.userId);
-  const existing = await knex("cart_items").where({ cart_id: cart.id, product_id: productId }).first();
+  const existing = await knex("cart_items")
+    .where({ cart_id: cart.id, product_id: productId })
+    .first();
+  if ((existing?.quantity ?? 0) + quantity > MAX_CART_QUANTITY) {
+    return jsonError(
+      res,
+      400,
+      "VALIDATION_ERROR",
+      `O limite é de ${MAX_CART_QUANTITY} unidades por produto.`,
+    );
+  }
   if (existing) {
     await knex("cart_items")
       .where({ id: existing.id })

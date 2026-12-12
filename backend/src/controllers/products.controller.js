@@ -1,6 +1,7 @@
 const { validationResult } = require("express-validator");
 const knex = require("../db/knex");
 const { jsonError, validationError } = require("../lib/httpError");
+const { parseId } = require("../lib/limits");
 
 function productListQuery() {
   return knex("products")
@@ -17,6 +18,10 @@ function productListQuery() {
 
 async function list(req, res) {
   const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+  // PostgreSQL text cannot hold a null byte.
+  if (search.includes("\0")) {
+    return jsonError(res, 400, "VALIDATION_ERROR", "Busca inválida.");
+  }
   let q = productListQuery();
   if (search.length > 0) {
     q = q.whereILike("products.name", `%${search}%`);
@@ -26,8 +31,8 @@ async function list(req, res) {
 }
 
 async function getById(req, res) {
-  const id = Number.parseInt(req.params.id, 10);
-  if (!Number.isFinite(id)) {
+  const id = parseId(req.params.id);
+  if (id === null) {
     return jsonError(res, 400, "VALIDATION_ERROR", "ID do produto inválido.");
   }
   const row = await knex("products")
@@ -86,18 +91,19 @@ async function update(req, res) {
   if (!errors.isEmpty()) {
     return validationError(res, errors);
   }
-  const id = Number.parseInt(req.params.id, 10);
-  if (!Number.isFinite(id)) {
+  const id = parseId(req.params.id);
+  if (id === null) {
     return jsonError(res, 400, "VALIDATION_ERROR", "ID do produto inválido.");
   }
   const existing = await knex("products").where({ id }).first();
   if (!existing) {
     return jsonError(res, 404, "NOT_FOUND", "Produto não encontrado.");
   }
-  const { name, description, price, categoryId } = req.body;
+  const { name, description, price, categoryId } = req.body ?? {};
   const patch = {};
   if (name !== undefined) patch.name = String(name).trim();
-  if (description !== undefined) patch.description = description == null ? null : String(description);
+  if (description !== undefined)
+    patch.description = description == null ? null : String(description);
   if (price !== undefined) patch.price = price;
   if (categoryId !== undefined) {
     const cat = await knex("categories").where({ id: categoryId }).first();
@@ -126,8 +132,8 @@ async function update(req, res) {
 }
 
 async function remove(req, res) {
-  const id = Number.parseInt(req.params.id, 10);
-  if (!Number.isFinite(id)) {
+  const id = parseId(req.params.id);
+  if (id === null) {
     return jsonError(res, 400, "VALIDATION_ERROR", "ID do produto inválido.");
   }
   const deleted = await knex("products").where({ id }).del();

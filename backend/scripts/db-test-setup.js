@@ -2,14 +2,11 @@ const { execSync } = require("child_process");
 const { Client } = require("pg");
 
 const { loadEnv } = require("../src/config/env");
+const { databaseName, resolveTestDatabaseUrl } = require("../src/config/testDatabase");
 
 loadEnv();
 
-const defaultAdminUrl = "postgres://postgres:postgres@localhost:5432/postgres";
-const testDbUrl =
-  process.env.TEST_DATABASE_URL ||
-  process.env.DATABASE_URL ||
-  "postgres://postgres:postgres@localhost:5432/app_vendas_test";
+const testDbUrl = resolveTestDatabaseUrl();
 
 function buildAdminUrl(connectionUrl) {
   const parsed = new URL(connectionUrl);
@@ -18,19 +15,14 @@ function buildAdminUrl(connectionUrl) {
 }
 
 async function ensureDatabaseExists() {
-  const target = new URL(testDbUrl);
-  const dbName = target.pathname.replace(/^\//, "");
-  if (!dbName) {
-    throw new Error("Invalid test database name in DATABASE_URL/TEST_DATABASE_URL.");
-  }
-
-  const adminUrl = process.env.TEST_DB_ADMIN_URL || buildAdminUrl(testDbUrl) || defaultAdminUrl;
+  const dbName = databaseName(testDbUrl);
+  const adminUrl = process.env.TEST_DB_ADMIN_URL || buildAdminUrl(testDbUrl);
   const client = new Client({ connectionString: adminUrl });
   await client.connect();
   try {
     const exists = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [dbName]);
     if (exists.rowCount === 0) {
-      await client.query(`CREATE DATABASE "${dbName.replace(/"/g, "\"\"")}"`);
+      await client.query(`CREATE DATABASE "${dbName.replace(/"/g, '""')}"`);
       console.log(`[db:test:setup] Created database ${dbName}`);
     } else {
       console.log(`[db:test:setup] Database ${dbName} already exists`);
@@ -42,7 +34,7 @@ async function ensureDatabaseExists() {
 
 async function run() {
   process.env.NODE_ENV = "test";
-  process.env.DATABASE_URL = testDbUrl;
+  process.env.TEST_DATABASE_URL = testDbUrl;
   await ensureDatabaseExists();
   execSync("npx knex migrate:latest", { cwd: process.cwd(), stdio: "inherit", env: process.env });
   execSync("npx knex seed:run", { cwd: process.cwd(), stdio: "inherit", env: process.env });
