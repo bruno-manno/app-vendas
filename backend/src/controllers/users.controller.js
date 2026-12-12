@@ -3,6 +3,7 @@ const { validationResult } = require("express-validator");
 const knex = require("../db/knex");
 const { countAdmins } = require("../lib/roles");
 const { jsonError, validationError } = require("../lib/httpError");
+const { parseId } = require("../lib/limits");
 
 function safeUser(row) {
   return {
@@ -26,8 +27,8 @@ async function updateRole(req, res) {
   if (!errors.isEmpty()) {
     return validationError(res, errors);
   }
-  const targetId = Number.parseInt(req.params.id, 10);
-  if (!Number.isFinite(targetId)) {
+  const targetId = parseId(req.params.id);
+  if (targetId === null) {
     return jsonError(res, 400, "VALIDATION_ERROR", "ID inválido.");
   }
   const { role } = req.body;
@@ -38,7 +39,12 @@ async function updateRole(req, res) {
   if (target.role === "admin" && role !== "admin") {
     const n = await countAdmins();
     if (n <= 1) {
-      return jsonError(res, 400, "VALIDATION_ERROR", "Não é possível remover o último administrador.");
+      return jsonError(
+        res,
+        400,
+        "VALIDATION_ERROR",
+        "Não é possível remover o último administrador.",
+      );
     }
   }
   await knex("users").where({ id: targetId }).update({ role });
@@ -64,7 +70,7 @@ async function updateMe(req, res) {
     return jsonError(res, 404, "NOT_FOUND", "Usuário não encontrado.");
   }
 
-  const { name, email, currentPassword, newPassword } = req.body;
+  const { name, email, currentPassword, newPassword } = req.body ?? {};
   const patch = {};
 
   if (name !== undefined) {
@@ -72,7 +78,10 @@ async function updateMe(req, res) {
   }
   if (email !== undefined) {
     const normalizedEmail = String(email).trim().toLowerCase();
-    const taken = await knex("users").where({ email: normalizedEmail }).whereNot({ id: user.id }).first();
+    const taken = await knex("users")
+      .where({ email: normalizedEmail })
+      .whereNot({ id: user.id })
+      .first();
     if (taken) {
       return jsonError(res, 409, "CONFLICT", "Este e-mail já está em uso.");
     }

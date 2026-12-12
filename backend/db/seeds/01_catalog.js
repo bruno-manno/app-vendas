@@ -1,6 +1,6 @@
 /**
- * Seeds catalog only (categories + products). No demo user so the first
- * registered account can become admin when the users table is empty.
+ * Seeds catalog only (categories + products), no demo user. Deletes every existing user and order.
+ * To get an admin, register an account and run `npm run admin:grant -- <e-mail>`.
  *
  * @param { import("knex").Knex } knex
  */

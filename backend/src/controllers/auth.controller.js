@@ -5,12 +5,6 @@ const knex = require("../db/knex");
 const { jsonError, validationError } = require("../lib/httpError");
 const { sendPasswordResetEmail } = require("../lib/mail");
 const { generateResetToken, hashToken } = require("../lib/resetToken");
-const {
-  countAdmins,
-  parsePocAdminEmails,
-  promoteFirstUserIfNoAdmin,
-  isPocAdminRegistrationOpen,
-} = require("../lib/roles");
 
 const JWT_EXPIRES = "15m";
 
@@ -56,24 +50,14 @@ async function register(req, res) {
     return jsonError(res, 409, "CONFLICT", "Este e-mail já está cadastrado.");
   }
 
-  await promoteFirstUserIfNoAdmin();
-
-  let role = "buyer";
-  if (isPocAdminRegistrationOpen()) {
-    role = "admin";
-  } else {
-    const poc = parsePocAdminEmails();
-    const adminCount = await countAdmins();
-    role = poc.includes(normalizedEmail) || adminCount === 0 ? "admin" : "buyer";
-  }
-
   const passwordHash = await bcrypt.hash(password, 10);
   const [user] = await knex("users")
     .insert({
       name: String(name).trim(),
       email: normalizedEmail,
       password_hash: passwordHash,
-      role,
+      // Other roles are only granted by an admin or by scripts/grant-admin.js.
+      role: "buyer",
     })
     .returning(["id", "name", "email", "role", "created_at"]);
 
@@ -100,16 +84,6 @@ async function login(req, res) {
   const ok = await bcrypt.compare(password, user.password_hash);
   if (!ok) {
     return jsonError(res, 401, "UNAUTHORIZED", "E-mail ou senha inválidos.");
-  }
-  await promoteFirstUserIfNoAdmin();
-  if (isPocAdminRegistrationOpen() && user.role !== "admin") {
-    await knex("users").where({ id: user.id }).update({ role: "admin" });
-    user.role = "admin";
-  }
-  const poc = parsePocAdminEmails();
-  if (poc.length > 0 && poc.includes(normalizedEmail) && user.role !== "admin") {
-    await knex("users").where({ id: user.id }).update({ role: "admin" });
-    user.role = "admin";
   }
   await ensureCart(user.id);
   const token = signToken(user.id);

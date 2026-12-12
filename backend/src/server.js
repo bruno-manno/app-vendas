@@ -1,6 +1,14 @@
 const { loadEnv } = require("./config/env");
 loadEnv();
 
+const { assertProductionConfig } = require("./config/production");
+try {
+  assertProductionConfig();
+} catch (error) {
+  console.error(`[config] ${error.message}`);
+  process.exit(1);
+}
+
 const Sentry = require("@sentry/node");
 const app = require("./app");
 

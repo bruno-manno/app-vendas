@@ -17,17 +17,16 @@ services:
 
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     ports:
       - "4000:4000"
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app_vendas
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-docker-compose}
+      # Set it in .env: the API refuses to start in production without a strong secret.
+      JWT_SECRET: ${JWT_SECRET:-}
       PORT: "4000"
       NODE_ENV: production
-      # POC: new signups + matching logins become admin (disable in real production)
-      POC_ADMIN_REGISTRATION: "true"
     depends_on:
       postgres:
         condition: service_healthy

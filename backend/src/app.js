@@ -1,6 +1,6 @@
 const express = require("express");
 const cors = require("cors");
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 const authController = require("./controllers/auth.controller");
 const productsController = require("./controllers/products.controller");
 const categoriesController = require("./controllers/categories.controller");
@@ -110,6 +110,10 @@ app.get("/orders/my", verifyToken, ordersController.listOrders);
 app.use((err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
+  }
+  // Errors raised by Express for a bad request (invalid JSON, malformed URL, body too large).
+  if (err.status >= 400 && err.status < 500) {
+    return jsonError(res, err.status, "BAD_REQUEST", "Requisição inválida.");
   }
   if (process.env.SENTRY_DSN) {
     try {

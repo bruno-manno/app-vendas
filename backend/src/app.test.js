@@ -86,11 +86,13 @@ describe("orders and users", () => {
   let productId;
 
   beforeAll(async () => {
-    const reg = await request(app).post("/auth/register").send({
-      name: "Cart User",
-      email: `cart_${Date.now()}@example.com`,
-      password: "secret123",
-    });
+    const reg = await request(app)
+      .post("/auth/register")
+      .send({
+        name: "Cart User",
+        email: `cart_${Date.now()}@example.com`,
+        password: "secret123",
+      });
     token = reg.body.token;
     const products = await request(app).get("/products");
     productId = products.body.products[0].id;
